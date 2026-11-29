@@ -14,7 +14,11 @@ import Workspace.util;
  *   [arch=x86_64] nazwa              warunek; kilka po przecinku = AND; [arch!=aarch64] = negacja
  *   [profile=live,tag=desktop] a b c wiele pakietów w jednej linii
  *   %include inna.list               dołączenie (ścieżka względem bieżącego pliku, maks. głębokość 8)
- * Klucze warunków: arch, profile, init, tag.
+ * Klucze warunków: arch, profile, init, tag oraz
+ *   base     tumbleweed | slowroll | leap          ([base=leap] Leap-release)
+ *   mode     none | fullscreen | live-desktop      (tryb instalatora: installer.mode)
+ *   atomic   yes | no                              ([atomic=yes] snapper)
+ *   desktop  id środowiska (desktop.id) albo puste ([desktop=plasma] kde-extras)
 ##
 
 func condOk($cond, $ctx, $where) {
@@ -29,8 +33,8 @@ func condOk($cond, $ctx, $where) {
         $key = trim($kv[0]); $want = trim($kv[1]);
         $have = null;
         if ($key === "tag") { $have = in_array($want, $ctx["tags"] ?? []) ? $want : null; }
-        elseif (in_array($key, ["arch", "profile", "init"])) { $have = $ctx[$key] ?? null; }
-        else { util.die($where . ": nieznany klucz warunku '" . $key . "' (arch, profile, init, tag)"); }
+        elseif (in_array($key, ["arch", "profile", "init", "base", "mode", "atomic", "desktop"])) { $have = $ctx[$key] ?? null; }
+        else { util.die($where . ": nieznany klucz warunku '" . $key . "' (arch, profile, init, tag, base, mode, atomic, desktop)"); }
         $match = $have === $want;
         if ($neg) { $match = !$match; }
         if (!$match) { return false; }
