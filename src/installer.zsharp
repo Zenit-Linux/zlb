@@ -1,0 +1,256 @@
+import Std.Os;
+import Std.Path;
+import Std.Json;
+import Workspace.util;
+import Workspace.config;
+
+##
+ * installer — instalator Zenit Linux (Calamares + moduły Z#) w obrazie. Źródło: repozytorium Installer (installer.repo)
+ * albo katalog lokalny (installer.path); używany jest jego katalog dist/ (układ rootfs: etc/, usr/ …).
+ *
+ * Tryby (installer.mode):
+ *   none          brak instalatora (zwykły obraz)
+ *   fullscreen    po starcie od razu pełnoekranowy instalator zamiast środowiska graficznego
+ *                 (sesja openbox "zenit-installer" w SDDM z autologinem użytkownika live)
+ *   live-desktop  tryb live ze środowiskiem graficznym (desktop.id) + skrót „Zainstaluj Zenit Linux"
+ *
+ * Katalog środowisk (desktops.json z modułu zenitdesktopjob) jest jedynym źródłem prawdy o pakietach środowisk:
+ * zlb wybiera z niego pakiety dla desktop.id i generuje desktops.js (ekran wyboru w instalatorze) z flagą
+ * "unavailable" zależną od bazy (tumbleweed | slowroll | leap).
+##
+
+func catalogRel() { return "etc/calamares/modules/zenitdesktopjob/desktops.json"; }
+func jsRel() { return "etc/calamares/modules/zenitdesktop/desktops.js"; }
+
+# katalog źródłowy instalatora (checkout albo installer.path); null, gdy tryb none
+func fetch($x) {
+    if (config.installerMode($x->c) === "none") { return null; }
+    if ($x->cfg("installer.source") === "path") {
+        $dir = util.absPath($x->cfg("installer.path"), $x->c["_root"]);
+        if (!$x->r->dry && !Os.isDir($dir)) { util.die("installer.path nie istnieje: " . $dir); }
+        $x->inst = $dir;
+        return $dir;
+    }
+    $dir = util.pjoin($x->p["cache_dir"], "installer-src");
+    $ref = $x->cfg("installer.ref");
+    if (Os.isDir(util.pjoin($dir, ".git"))) {
+        $x->r->run(["git", "-C", $dir, "fetch", "--depth", "1", "origin", $ref]);
+        $x->r->run(["git", "-C", $dir, "checkout", "--force", "FETCH_HEAD"]);
+    } else {
+        $x->r->mkdir($x->p["cache_dir"]);
+        $x->r->run(["git", "clone", "--depth", "1", "--branch", $ref, $x->cfg("installer.repo"), $dir]);
+    }
+    $x->inst = $dir;
+    return $dir;
+}
+
+# bez sieci: ustawia $x->inst, jeśli checkout już jest (installer.path albo cache po wcześniejszym fetch) — dla check/list-packages
+func peek($x) {
+    if ($x->inst !== null || config.installerMode($x->c) === "none") { return $x->inst; }
+    if ($x->cfg("installer.source") === "path") {
+        $dir = util.absPath($x->cfg("installer.path"), $x->c["_root"]);
+        if (Os.isDir($dir)) { $x->inst = $dir; }
+    } else {
+        $dir = util.pjoin($x->p["cache_dir"], "installer-src");
+        if (Os.isDir(util.pjoin($dir, ".git"))) { $x->inst = $dir; }
+    }
+    return $x->inst;
+}
+
+func distDir($x) { return util.pjoin($x->inst, $x->cfg("installer.dist")); }
+
+# katalog środowisk jako tablica albo null (brak checkoutu — np. --dry-run)
+func catalog($x) {
+    if ($x->inst === null) { peek($x); }
+    if ($x->inst === null) { return null; }
+    $f = util.pjoin(distDir($x), catalogRel());
+    if (!Os.isFile($f)) {
+        if (!$x->r->dry) { util.die("brak katalogu środowisk: " . $f . " (instalator musi zawierać " . catalogRel() . ")"); }
+        return null;
+    }
+    return Json.decode(Os.readFile($f));
+}
+
+func findDesktop($cat, $id) {
+    foreach (util.asList($cat["desktops"] ?? []) as $d) { if (($d["id"] ?? "") === $id) { return $d; } }
+    return null;
+}
+
+# czy środowisko jest dostępne w bazie ($d["bases"] puste/brak = wszędzie)
+func availableOn($d, $base): bool {
+    $b = util.asList($d["bases"] ?? []);
+    return count($b) === 0 || in_array($base, $b);
+}
+
+##
+ * Pakiety do obrazu: ["install"=>[], "patterns"=>[]] dla środowiska $id (wzorce "pattern:xxx" rozdzielone od pakietów)
+ * + pakiety wspólne (x11/wayland) wg typu środowiska + display manager.
+##
+func desktopPackages($cat, $id, $base) {
+    $d = findDesktop($cat, $id);
+    if ($d === null) { util.die("desktop.id: nie ma środowiska '" . $id . "' w katalogu instalatora"); }
+    if (($d["placeholder"] ?? false) === true) { util.die("desktop.id: '" . $id . "' to szkic (placeholder), nie można go zainstalować"); }
+    if (!availableOn($d, $base)) { util.die("desktop.id: '" . $id . "' jest niedostępne w bazie " . $base . " (bases: " . join(util.asList($d["bases"]), ", ") . ")"); }
+    $raw = util.asList($d["packages"] ?? []);
+    $common = $cat["common"] ?? [];
+    $ty = lower(strval($d["type"] ?? ""));
+    foreach (["x11", "wayland"] as $t) {
+        if (contains($ty, $t)) { foreach (util.asList($common[$t] ?? []) as $p) { $raw[] = $p; } }
+    }
+    $inst = [];
+    $pats = [];
+    foreach ($raw as $p) {
+        $p = strval($p);
+        if (starts_with($p, "pattern:")) { $pats[] = substr($p, 8); } else { $inst[] = $p; }
+    }
+    return ["install" => util.uniq($inst), "patterns" => util.uniq($pats)];
+}
+
+# pakiety instalatora do resolve(): bez katalogu (dry-run bez checkoutu) tylko podstawa
+func extraPackages($x) {
+    $mode = config.installerMode($x->c);
+    if ($mode === "none") { return ["install" => [], "patterns" => []]; }
+    $inst = util.asList($x->cfg("installer.packages"));
+    $pats = [];
+    $dm = strval($x->cfg("installer.live_dm"));
+    if ($dm !== "") { $inst[] = $dm; }
+    if ($mode === "fullscreen") { $inst = [...$inst, ...util.asList($x->cfg("installer.fullscreen_packages"))]; }
+    if ($mode === "live-desktop") {
+        $cat = catalog($x);
+        if ($cat === null) { util.warn("brak katalogu środowisk (dry-run?) — pakiety środowiska " . $x->cfg("desktop.id") . " pominięte w planie"); }
+        else {
+            $dp = desktopPackages($cat, strval($x->cfg("desktop.id")), config.baseName($x->c));
+            $inst = [...$inst, ...$dp["install"]];
+            $pats = $dp["patterns"];
+        }
+    }
+    return ["install" => util.uniq($inst), "patterns" => $pats];
+}
+
+# ── czyste funkcje (testowalne) ──
+
+# ustawia KEY="wartość" w pliku w stylu distro.conf: podmienia istniejące (niezakomentowane), brakujące dopisuje
+func setConfKeys($text, $map) {
+    $seen = [];
+    $out = [];
+    foreach (split($text, "\n") as $ln) {
+        $hit = null;
+        foreach ($map as $k => $v) {
+            if (starts_with($ln, $k . "=")) { $hit = $k; break; }
+        }
+        if ($hit !== null) { $out[] = $hit . "=\"" . strval($map[$hit]) . "\""; $seen[$hit] = true; }
+        else { $out[] = $ln; }
+    }
+    $res = join($out, "\n");
+    while (ends_with($res, "\n")) { $res = substr($res, 0, strlen($res) - 1); }
+    $res .= "\n";
+    foreach ($map as $k => $v) {
+        if (!has_key($seen, $k)) { $res .= $k . "=\"" . strval($v) . "\"\n"; }
+    }
+    return $res;
+}
+
+# desktops.js dla ekranu wyboru: te same pola co w katalogu + unavailable/reason zależnie od bazy
+func desktopsJs($cat, $base) {
+    $list = [];
+    foreach (util.asList($cat["desktops"] ?? []) as $d) {
+        $ph = ($d["placeholder"] ?? false) === true;
+        $off = !availableOn($d, $base);
+        $list[] = [
+            "id" => $d["id"], "name" => $d["name"] ?? $d["id"], "desc" => $d["desc"] ?? "", "type" => strval($d["type"] ?? ""),
+            "placeholder" => $ph, "unavailable" => $off,
+            "reason" => $off ? "Niedostępne w bazie " . $base : "", "preview" => "previews/" . $d["id"] . ".png"
+        ];
+    }
+    return ".pragma library\n// WYGENEROWANE przez zlb (installer.zsharp) dla bazy " . $base . " — nie edytuj ręcznie\nvar desktops = " . Json.encodePretty($list, 2) . ";\n";
+}
+
+# plik sesji (.desktop) środowiska z katalogu
+func sessionOf($cat, $id): string {
+    $d = findDesktop($cat, $id);
+    return $d === null ? "" : strval($d["session"] ?? "");
+}
+
+func sddmLive($user, $session): string {
+    return "[Autologin]\nUser=" . $user . "\nSession=" . $session . "\nRelogin=false\n";
+}
+
+func sddmInstaller($user): string {
+    return "[Autologin]\nUser=" . $user . "\nSession=zenit-installer.desktop\nRelogin=false\n";
+}
+
+# ── etap "installer" (chroot; po overlay) ──
+func apply($x) {
+    $mode = config.installerMode($x->c);
+    if ($mode === "none") { return false; }
+    $root = $x->rootfs();
+    if ($x->inst === null) { fetch($x); }
+    $dist = distDir($x);
+    if (!$x->r->dry && !Os.isDir($dist)) { util.die("brak katalogu dist instalatora: " . $dist); }
+    $x->r->run(["cp", "-a", "--", $dist . "/.", $root . "/"]);
+
+    $base = config.baseName($x->c);
+    $user = strval($x->cfg("live.user"));
+    $cat = catalog($x);
+    $session = "";
+    if ($mode === "live-desktop" && $cat !== null) { $session = sessionOf($cat, strval($x->cfg("desktop.id"))); }
+
+    # distro.conf instalatora
+    $confPath = util.pjoin($root, "etc/zenit/distro.conf");
+    $text = Os.isFile($confPath) ? Os.readFile($confPath) : "";
+    $x->r->write($confPath, setConfKeys($text, [
+        "BASE" => $base, "INIT" => $x->initSystem(), "INSTALLER_MODE" => $mode,
+        "ATOMIC" => config.atomicOn($x->c) ? "true" : "false", "LIVE_USER" => $user,
+        "LIVE_SESSION_FILE" => $session
+    ]), 420);
+
+    # ekran wyboru środowisk zgodny z bazą
+    if ($cat !== null) { $x->r->write(util.pjoin($root, jsRel()), desktopsJs($cat, $base), 420); }
+
+    # autologin DM
+    $dmd = util.pjoin($root, "etc/sddm.conf.d");
+    $x->r->mkdir($dmd);
+    if ($mode === "fullscreen") {
+        $x->r->write(util.pjoin($dmd, "10-zenit-installer.conf"), sddmInstaller($user), 420);
+    } else {
+        $x->r->run(["rm", "-f", util.pjoin($dmd, "10-zenit-installer.conf")]);
+        if ($session === "" && !$x->r->dry) { util.die("tryb live-desktop: brak pola session dla środowiska " . $x->cfg("desktop.id") . " w katalogu instalatora"); }
+        $x->r->write(util.pjoin($dmd, "10-zenit-live.conf"), sddmLive($user, $session), 420);
+        # skrót instalatora startuje Calamares bezpośrednio w bieżącej sesji + kopia na pulpit nowych kont
+        $x->r->chrootSh($root, "f=/usr/share/applications/zenit-install.desktop; if [ -f $f ]; then sed -i 's|^Exec=.*|Exec=/usr/bin/zenit-installer|' $f; install -D -m 0755 $f /etc/skel/Desktop/zenit-install.desktop; fi");
+    }
+    $x->r->chrootSh($root, "chmod 0755 /usr/bin/zenit-* 2>/dev/null || true; chmod 0440 /etc/sudoers.d/* 2>/dev/null || true");
+
+    # moduł Calamaresa napisany w Z#: prekompilacja zzc-em (niezależność od zsi w systemie live)
+    compileJob($x);
+    enableDm($x);
+    return true;
+}
+
+func compileJob($x) {
+    $how = strval($x->cfg("installer.compile"));
+    if ($how === "no") { return false; }
+    $zzc = Os.which("zzc");
+    if ($zzc === null) {
+        if ($how === "yes") { util.die("installer.compile = yes, ale na hoście nie ma zzc"); }
+        util.info("zzc niedostępny — moduł zenitdesktopjob zostanie uruchomiony przez zsi w systemie live");
+        return false;
+    }
+    $dir = util.pjoin($x->rootfs(), "etc/calamares/modules/zenitdesktopjob");
+    $x->r->run(["zzc", util.pjoin($dir, "main.zsharp"), "-o", util.pjoin($dir, "zenitdesktopjob.bin")], ["ok" => $how === "auto"]);
+    return true;
+}
+
+# włącza display manager (sddm) wg init: zenitd → zenitctl, systemd → systemctl
+func enableDm($x) {
+    $dm = strval($x->cfg("installer.live_dm"));
+    if ($dm === "") { return false; }
+    $root = $x->rootfs();
+    if ($x->initSystem() === "zenitd") {
+        $x->r->chroot($root, [$x->cfg("init.prefix") . "/bin/zenitctl", "enable", $dm . ".service"], ["ok" => true]);
+    } elseif ($x->initSystem() === "systemd") {
+        $x->r->chroot($root, ["systemctl", "enable", $dm . ".service"], ["ok" => true]);
+        $x->r->chroot($root, ["systemctl", "set-default", "graphical.target"], ["ok" => true]);
+    }
+    return true;
+}
