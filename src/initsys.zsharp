@@ -1,5 +1,6 @@
 import Std.Os;
 import Workspace.util;
+import Workspace.config;
 import Workspace.packages;
 
 ##
@@ -89,6 +90,8 @@ func verify($x) {
 
 func setDefaultTarget($x) {
     $t = $x->cfg("init.default_target");
+    # instalator/środowisko graficzne w obrazie wymaga graphical.target (display manager), o ile nie wybrano innego celu
+    if ($t === "multi-user" && config.installerMode($x->c) !== "none") { $t = "graphical"; }
     if (!ends_with($t, ".target")) { $t .= ".target"; }
     $prefix = $x->cfg("init.prefix");
     $x->r->chrootSh($x->rootfs(), "test -e " . util.shq($prefix . "/lib/zenit/system/" . $t) . " || { echo 'brak celu " . $t . "' >&2; exit 1; }; ln -sfn " . util.shq($prefix . "/lib/zenit/system/" . $t) . " /etc/zenit/system/default.target");
