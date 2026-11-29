@@ -12,21 +12,23 @@ import Workspace.initrd;
 import Workspace.cleanup;
 import Workspace.image;
 import Workspace.outputs;
+import Workspace.installer;
+import Workspace.ztools;
 
 ##
  * build — orkiestrator etapów. Każdy etap jest idempotentny względem znacznika w <work>/.state/; --resume pomija zakończone.
  *
- *   prepare → pre-bootstrap → repos → packages → post-bootstrap → after-packages → init → overlay → system
+ *   prepare → pre-bootstrap → repos → packages → post-bootstrap → after-packages → init → ztools → overlay → installer → system
  *   → hooks → initrd → cleanup → pre-image → image → post-image → finalize
  * Bind-mounty API jądra w rootfs są aktywne od etapu packages do cleanup (włącznie) i zawsze zdejmowane (finally).
 ##
 
 func stageNames() {
-    return ["prepare", "pre-bootstrap", "repos", "packages", "post-bootstrap", "after-packages", "init", "overlay", "system",
+    return ["prepare", "pre-bootstrap", "repos", "packages", "post-bootstrap", "after-packages", "init", "ztools", "overlay", "installer", "system",
         "hooks", "initrd", "cleanup", "pre-image", "image", "post-image", "finalize"];
 }
 
-func chrootStages() { return ["packages", "after-packages", "init", "overlay", "system", "hooks", "initrd", "cleanup"]; }
+func chrootStages() { return ["packages", "after-packages", "init", "ztools", "overlay", "installer", "system", "hooks", "initrd", "cleanup"]; }
 
 func marker($x, $s) { return util.pjoin($x->p["state"], $s . ".done"); }
 func isDone($x, $s): bool { return !$x->r->dry && Os.isFile(marker($x, $s)); }
@@ -92,6 +94,7 @@ func prepare($x, $opts) {
     }
     foreach ([$x->p["work_dir"], $x->rootfs(), $x->p["state"], $x->p["output_dir"], $x->p["cache_dir"]] as $d) { $x->r->mkdir($d); }
     if (!$x->r->dry) { $x->r->logfile = $x->p["log"]; }
+    installer.fetch($x);
     $e = packages.resolve($x);
     util.info("pakiety: " . count($e["install"]) . ", wzorce: " . count($e["patterns"]) . ", blokady: " . count($e["lock"]) . ", do usunięcia: " . count($e["remove"]));
 }
@@ -104,7 +107,9 @@ func runStage($x, $s, $opts) {
     elseif ($s === "post-bootstrap") { hooks.runStage($x, "post-bootstrap"); }
     elseif ($s === "after-packages") { hooks.runStage($x, "after.packages"); }
     elseif ($s === "init") { initsys.setup($x); }
+    elseif ($s === "ztools") { ztools.install($x); }
     elseif ($s === "overlay") { overlay.chrootFiles($x); }
+    elseif ($s === "installer") { installer.apply($x); }
     elseif ($s === "system") { system.configure($x); }
     elseif ($s === "hooks") { hooks.runStage($x, "chroot"); }
     elseif ($s === "initrd") { if ($x->cfg("live.enabled") || in_array("iso", util.asList($x->cfg("build.formats")))) { initrd.build($x); } }
