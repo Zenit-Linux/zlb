@@ -19,3 +19,7 @@ Wynik sprawdzisz: `zlb list-packages [--profile P --tag T --arch A]`.
 
 ## Warunki dodane w 0.2
 `[base=tumbleweed|slowroll|leap]`, `[mode=none|fullscreen|live-desktop]` (installer.mode), `[atomic=yes|no]`, `[desktop=<id>]` (desktop.id; puste poza live-desktop). Łączenie jak dotąd: `[base=leap,atomic=yes] pakiet`, negacja `!=`.
+
+## Wymagane przez initramfs live
+
+Dracut z modułem `dmsquash-live` potrzebuje w rootfs pakietów `dracut`, `device-mapper` (moduł `dm`: dmsetup + reguły udev), `tar`, `gzip`, `cpio`, `xz` (img-lib). Instalacja z `--no-recommends` ich nie dociąga; brak daje błąd `Module 'dmsquash-live' depends on module 'dm', which can't be installed`.
