@@ -1,5 +1,7 @@
 import Std.Os;
 import Workspace.util;
+import Workspace.config;
+import Workspace.installer;
 import Workspace.pkglist;
 import Workspace.repos;
 
@@ -11,6 +13,15 @@ func resolve($x) {
     $r = pkglist.parse($x->p["pkglist"], $x->pkgCtx());
     $x->pkgs = $r;
     if ($x->initSystem() === "custom") { $r["install"] = util.uniq([...$r["install"], ...util.asList($x->cfg("init.custom.packages"))]); $x->pkgs = $r; }
+    # pakiety zależne od trybu: atomowość, instalator (+ środowisko live), toolchain Z#
+    $more = [config.releasePackage($x->c)];
+    if (config.atomicOn($x->c)) { $more = [...$more, ...util.asList($x->cfg("atomic.packages"))]; }
+    if ($x->cfg("zsi.enabled")) { $more = [...$more, ...util.asList($x->cfg("zsi.packages"))]; }
+    $ip = installer.extraPackages($x);
+    $more = [...$more, ...$ip["install"]];
+    $x->pkgs["install"] = util.uniq([...$x->pkgs["install"], ...$more]);
+    $x->pkgs["patterns"] = util.uniq([...$x->pkgs["patterns"], ...$ip["patterns"]]);
+    $r = $x->pkgs;
     $extra = util.asList($x->cfg("packages.lock"));
     $x->pkgs["lock"] = util.uniq([...$x->pkgs["lock"], ...$extra]);
     $x->pkgs["remove"] = util.uniq([...$x->pkgs["remove"], ...util.asList($x->cfg("packages.remove_nodeps"))]);
