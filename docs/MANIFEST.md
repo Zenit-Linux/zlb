@@ -8,7 +8,9 @@ Wszystkie sekcje są opcjonalne (wartości domyślne w `src/config.zsharp`, `def
 |---|---|---|
 | name, id, version, codename | Zenit Linux / zenit / rolling | `id`: `[a-z0-9._-]`; `version` wymagane |
 | arch | x86_64 | `x86_64` albo `aarch64` (aarch64: tylko UEFI → `boot.bios = false`) |
-| base | opensuse-tumbleweed | jedyna obsługiwana baza |
+| base | tumbleweed | baza openSUSE: `tumbleweed` \| `slowroll` \| `leap` (`opensuse-tumbleweed` = alias tumbleweed). Wybiera domyślne repozytoria i pakiet wydania |
+| base_version | | tylko `leap`: wersja `X.Y`, np. `16.0` (wymagana) |
+| release_package | auto | pakiet wydania: `openSUSE-release` (Tumbleweed, Slowroll, Leap < 16) albo `Leap-release` (Leap 16+); wpisz własny, by nadpisać |
 | hostname, locale, keymap, timezone | zenit, en_US.UTF-8, us, UTC | zapisywane do `/etc/hostname`, `locale.conf`, `vconsole.conf`, `localtime` |
 | iso_label | z `id`+`version` | etykieta woluminu (≤ 32 znaki); używana w `root=live:CDLABEL=` |
 | publisher, url | | metadane ISO |
@@ -18,6 +20,29 @@ Wszystkie sekcje są opcjonalne (wartości domyślne w `src/config.zsharp`, `def
 `formats` (`iso`, `squashfs`, `tar`, `rootfs`), `compression` (zstd/xz/gzip/lz4), `compression_level` (zstd), `block_size` (1M),
 `profile` (live; widoczny w warunkach `[profile=…]` listy pakietów), `tags` (warunki `[tag=…]`),
 `source_date_epoch` (puste = brak; ustawione → znaczniki czasu squashfs/ISO deterministyczne).
+
+## [atomic], [installer], [desktop], [zsi] (od 0.2)
+**`[atomic]`** — wariant atomowy (root tylko do odczytu, zmiany przez `transactional-update`): `enabled` (false), `packages`
+(transactional-update, snapper, btrfsprogs — dokładane do listy), `secret_env` (`ZLB_ATOMIC_SECRET`), `sign` (true), `require_secret` (false).
+Znacznik `/etc/zenit/atomic` w obrazie; root ro + overlay `/etc` + snapper ustawia instalator (`zenit-atomic-setup`, repo Installer).
+Gdy `sign` i w zmiennej `secret_env` jest sekret, obok obrazu powstaje `<obraz>.atomic.sig` = HMAC-SHA256 z pliku `<obraz>.sha256`
+(weryfikacja: `openssl dgst -sha256 -hmac "$SEKRET" <obraz>.sha256`). Sekret nie trafia do obrazu ani logu.
+
+**`[installer]`** — instalator Zenit Linux (repo Installer: Calamares + moduły Z#). `mode`: `none` \| `fullscreen` (pełnoekranowy
+instalator zamiast środowiska graficznego) \| `live-desktop` (tryb live ze środowiskiem `desktop.id` + skrót instalatora).
+`source` (`git` \| `path`), `repo`, `ref`, `path`, `dist` (katalog z nakładką rootfs, `dist`), `compile` (`auto` \| `yes` \| `no`: kompilacja
+modułu `zenitdesktopjob` zzc-em do binarki), `packages`, `fullscreen_packages`, `live_dm` (sddm).
+
+**`[desktop]`** — `id`: środowisko trybu live (id z `desktops.json` instalatora, np. `plasma`). Dozwolone **tylko** z `installer.mode = live-desktop`
+(wtedy wymagane); przy `fullscreen`/`none` musi być puste — środowisko wybiera użytkownik w instalatorze. Pakiety środowiska
+(wzorce `pattern:…`, pakiety wspólne x11/wayland) zlb bierze z katalogu instalatora; środowisko niedostępne w bazie (`bases`) = błąd.
+
+**`[zsi]`** — interpreter Z# w systemie: `enabled` (true), `org` (Zenit-Linux), `tools` (`["zsi","zsc"]` — zsi do natywnej kompilacji używa zsc),
+`versions.<narzędzie>` (wymuszenie; domyślnie `[package] version` z `Z#.toml` repo narzędzia), `binary_dir` (gotowe binarki, np. z CI),
+`core` (`git` \| `path` \| `none`: stdlib+runtime Z-Sharp do `/usr/share/z-sharp`, `ZS_HOME` przez `/etc/profile.d`), `core_repo`, `core_ref`, `core_path`, `packages`.
+Binarki: `https://github.com/<org>/<narzędzie>/releases/download/<wersja>/<narzędzie>` (próbowany też tag z `v`).
+
+Etapy: `ztools` (po `init`) i `installer` (po `overlay`). Warunki list pakietów: `base`, `mode`, `atomic`, `desktop` (docs/PACKAGES.md).
 
 ## [repos]
 `defaults` (true: Tumbleweed OSS + non-OSS), `mirror` (https://download.opensuse.org), `gpg_auto_import`, `gpgcheck`.
