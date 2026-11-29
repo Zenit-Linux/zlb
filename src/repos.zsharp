@@ -7,14 +7,45 @@ import Workspace.config;
  * repos — repozytoria zypper w rootfs: domyślne Tumbleweed, własne z [repos.repo.<alias>], pliki repos.d/*.repo, klucze GPG.
 ##
 
+##
+ * Domyślne repozytoria zależne od bazy (distro.base):
+ *   tumbleweed   {mirror}/tumbleweed/repo/{oss,non-oss}                      (aarch64: {mirror}/ports/aarch64/tumbleweed/repo)
+ *   slowroll     {mirror}/slowroll/repo/{oss,non-oss}                        (aarch64: ports/aarch64/slowroll/repo)
+ *   leap X.Y     {mirror}/distribution/leap/X.Y/repo/{oss,non-oss}  + aktualizacje {mirror}/update/leap/X.Y/{oss,non-oss}
+ *                (aarch64: Leap < 16 → {mirror}/ports/aarch64/distribution/leap/X.Y/repo/…; Leap 16 ma wspólne drzewo)
+ * Układ adresów wg download.opensuse.org — przy pierwszej budowie zweryfikuj (zlb build --dry-run -v) albo nadpisz w [repos.repo.*].
+##
+func repoSet($c): array {
+    $m = rtrimSlash(util.get($c, "repos.mirror"));
+    $arm = util.get($c, "distro.arch") !== "x86_64";
+    $b = config.baseName($c);
+    if ($b === "leap") {
+        $v = config.baseVersion($c);
+        $ports = $arm && config.baseMajor($c) < 16;
+        $dist = ($ports ? $m . "/ports/aarch64" : $m) . "/distribution/leap/" . $v . "/repo";
+        $upd = ($ports ? $m . "/ports/aarch64" : $m) . "/update/leap/" . $v;
+        return [
+            ["alias" => "repo-oss", "name" => "openSUSE Leap " . $v . " OSS", "url" => $dist . "/oss/"],
+            ["alias" => "repo-non-oss", "name" => "openSUSE Leap " . $v . " non-OSS", "url" => $dist . "/non-oss/"],
+            ["alias" => "repo-update", "name" => "openSUSE Leap " . $v . " Update", "url" => $upd . "/oss/"],
+            ["alias" => "repo-update-non-oss", "name" => "openSUSE Leap " . $v . " Update non-OSS", "url" => $upd . "/non-oss/"]
+        ];
+    }
+    $label = $b === "slowroll" ? "Slowroll" : "Tumbleweed";
+    $root = $arm ? $m . "/ports/aarch64/" . $b . "/repo" : $m . "/" . $b . "/repo";
+    return [
+        ["alias" => "repo-oss", "name" => "openSUSE " . $label . " OSS", "url" => $root . "/oss/"],
+        ["alias" => "repo-non-oss", "name" => "openSUSE " . $label . " non-OSS", "url" => $root . "/non-oss/"]
+    ];
+}
+
 func defaultRepos($c) {
     if (!util.get($c, "repos.defaults")) { return []; }
-    $m = rtrimSlash(util.get($c, "repos.mirror"));
-    $base = util.get($c, "distro.arch") === "x86_64" ? $m . "/tumbleweed/repo" : $m . "/ports/aarch64/tumbleweed/repo";
-    return [
-        ["alias" => "repo-oss", "name" => "openSUSE Tumbleweed OSS", "url" => $base . "/oss/", "priority" => 99, "enabled" => true, "gpgcheck" => true],
-        ["alias" => "repo-non-oss", "name" => "openSUSE Tumbleweed non-OSS", "url" => $base . "/non-oss/", "priority" => 99, "enabled" => true, "gpgcheck" => true]
-    ];
+    $out = [];
+    foreach (repoSet($c) as $r) {
+        $out[] = ["alias" => $r["alias"], "name" => $r["name"], "url" => $r["url"], "priority" => 99, "enabled" => true, "gpgcheck" => true];
+    }
+    return $out;
 }
 
 func rtrimSlash($s) { return util.rtrim2(strval($s)); }
