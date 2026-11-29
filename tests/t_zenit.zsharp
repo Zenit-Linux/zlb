@@ -1,0 +1,120 @@
+import Std.Os;
+import Std.Json;
+import Workspace.util;
+import Workspace.config;
+import Workspace.pkglist;
+import Workspace.repos;
+import Workspace.installer;
+import Workspace.ztools;
+import Workspace.outputs;
+
+# Testy rozszerzeń 0.2: bazy (tumbleweed/slowroll/leap), instalator, środowisko, atomic, zsi.
+$fails = 0;
+func eq($name, $got, $want) {
+    if ($got === $want) { echo "ok   " . $name; return 0; }
+    echo "FAIL " . $name . " got=" . dump2($got) . " want=" . dump2($want);
+    return 1;
+}
+func dump2($v) { return is_array($v) ? "[" . join(map($v, fn($x) => dump2($x)), ",") . "]" : strval($v); }
+func mk($tmp, $extra, $over = []) {
+    Os.writeFile($tmp . "/zlb.toml", "[distro]\nname = \"T\"\nid = \"t\"\nversion = \"1.0\"\n[init]\nsystem = \"systemd\"\n" . $extra);
+    return config.load($tmp . "/zlb.toml", $over);
+}
+func errs($tmp, $extra, $over = []) {
+    try { mk($tmp, $extra, $over); } catch (Exception $e) { return $e->getMessage(); }
+    return "";
+}
+
+$tmp = Os.mkdtemp("zlbz-");
+
+# ── baza ──
+$c = mk($tmp, "");
+$fails += eq("base default", config.baseName($c), "tumbleweed");
+$fails += eq("base alias", config.baseName(mk($tmp, "", ["distro.base=opensuse-tumbleweed"])), "tumbleweed");
+$fails += eq("base valid", errs($tmp, ""), "");
+$fails += eq("base leap bez wersji", contains(errs($tmp, "", ["distro.base=leap"]), "base_version"), true);
+$fails += eq("base leap zła wersja", contains(errs($tmp, "", ["distro.base=leap", "distro.base_version=16"]), "base_version"), true);
+$fails += eq("base leap ok", errs($tmp, "", ["distro.base=leap", "distro.base_version=16.0"]), "");
+$fails += eq("base nieznana", contains(errs($tmp, "", ["distro.base=foo"]), "tumbleweed | slowroll | leap"), true);
+$fails += eq("versionOk", [config.versionOk("16.0"), config.versionOk("15.6"), config.versionOk("16"), config.versionOk("a.b"), config.versionOk("1.")], [true, true, false, false, false]);
+
+# ── repozytoria ──
+func urls($c) { return map(repos.defaultRepos($c), fn($r) => $r["url"]); }
+$fails += eq("repos tumbleweed", urls($c), ["https://download.opensuse.org/tumbleweed/repo/oss/", "https://download.opensuse.org/tumbleweed/repo/non-oss/"]);
+$fails += eq("repos slowroll", urls(mk($tmp, "", ["distro.base=slowroll"])), ["https://download.opensuse.org/slowroll/repo/oss/", "https://download.opensuse.org/slowroll/repo/non-oss/"]);
+$lp = mk($tmp, "", ["distro.base=leap", "distro.base_version=16.0"]);
+$fails += eq("repos leap16", urls($lp), [
+    "https://download.opensuse.org/distribution/leap/16.0/repo/oss/", "https://download.opensuse.org/distribution/leap/16.0/repo/non-oss/",
+    "https://download.opensuse.org/update/leap/16.0/oss/", "https://download.opensuse.org/update/leap/16.0/non-oss/"]);
+$fails += eq("repos leap15 aarch64", urls(mk($tmp, "", ["distro.base=leap", "distro.base_version=15.6", "distro.arch=aarch64", "boot.bios=false"]))[0],
+    "https://download.opensuse.org/ports/aarch64/distribution/leap/15.6/repo/oss/");
+$fails += eq("repos leap16 aarch64 wspólne drzewo", urls(mk($tmp, "", ["distro.base=leap", "distro.base_version=16.0", "distro.arch=aarch64", "boot.bios=false"]))[0],
+    "https://download.opensuse.org/distribution/leap/16.0/repo/oss/");
+$fails += eq("release pkg tw", config.releasePackage($c), "openSUSE-release");
+$fails += eq("release pkg leap16", config.releasePackage($lp), "Leap-release");
+$fails += eq("release pkg leap15", config.releasePackage(mk($tmp, "", ["distro.base=leap", "distro.base_version=15.6"])), "openSUSE-release");
+$fails += eq("release pkg override", config.releasePackage(mk($tmp, "", ["distro.release_package=x-release"])), "x-release");
+
+# ── instalator / desktop: walidacja ──
+$fails += eq("installer none ok", errs($tmp, "", ["installer.mode=none"]), "");
+$fails += eq("installer zły tryb", contains(errs($tmp, "", ["installer.mode=x"]), "installer.mode"), true);
+$fails += eq("live-desktop wymaga desktop", contains(errs($tmp, "", ["installer.mode=live-desktop"]), "desktop.id: wymagane"), true);
+$fails += eq("live-desktop z desktop ok", errs($tmp, "", ["installer.mode=live-desktop", "desktop.id=plasma"]), "");
+$fails += eq("fullscreen bez desktop ok", errs($tmp, "", ["installer.mode=fullscreen"]), "");
+$fails += eq("fullscreen + desktop błąd", contains(errs($tmp, "", ["installer.mode=fullscreen", "desktop.id=plasma"]), "tylko dla installer.mode = live-desktop"), true);
+$fails += eq("none + desktop błąd", contains(errs($tmp, "", ["desktop.id=plasma"]), "tylko dla installer.mode"), true);
+$fails += eq("installer path wymaga path", contains(errs($tmp, "", ["installer.mode=fullscreen", "installer.source=path"]), "installer.path"), true);
+$fails += eq("zsi core path", contains(errs($tmp, "", ["zsi.core=path"]), "zsi.core_path"), true);
+
+# ── warunki pakietów: base, mode, atomic, desktop ──
+Os.writeFile($tmp . "/p.list", "bash\n[base=leap] leap-only\n[base!=leap] nie-leap\n[mode=fullscreen] fs\n[atomic=yes] snap\n[desktop=plasma] kde\n[base=slowroll,atomic=no] sr-noatomic\n");
+$r = pkglist.parse($tmp . "/p.list", ["arch" => "x86_64", "base" => "leap", "mode" => "fullscreen", "atomic" => "yes", "desktop" => "", "tags" => []]);
+$fails += eq("pk base/mode/atomic", $r["install"], ["bash", "leap-only", "fs", "snap"]);
+$r = pkglist.parse($tmp . "/p.list", ["arch" => "x86_64", "base" => "slowroll", "mode" => "live-desktop", "atomic" => "no", "desktop" => "plasma", "tags" => []]);
+$fails += eq("pk slowroll/desktop", $r["install"], ["bash", "nie-leap", "kde", "sr-noatomic"]);
+
+# ── katalog środowisk ──
+$cat = Json.decode("{\"common\":{\"x11\":[\"xorg-x11-server\"],\"wayland\":[\"xorg-x11-server-Xwayland\"]},\"desktops\":[
+ {\"id\":\"plasma\",\"name\":\"KDE Plasma\",\"session\":\"plasma.desktop\",\"type\":\"X11 + Wayland\",\"desc\":\"d\",\"packages\":[\"pattern:kde_plasma\",\"extra\"]},
+ {\"id\":\"wayfire\",\"name\":\"Wayfire\",\"session\":\"wayfire.desktop\",\"type\":\"Wayland\",\"packages\":[\"wayfire\"],\"bases\":[\"tumbleweed\",\"slowroll\"]},
+ {\"id\":\"blue\",\"name\":\"Blue\",\"session\":\"\",\"type\":\"Wkrótce\",\"placeholder\":true,\"packages\":[]}]}");
+$dp = installer.desktopPackages($cat, "plasma", "tumbleweed");
+$fails += eq("desktop pkgs", $dp["install"], ["extra", "xorg-x11-server", "xorg-x11-server-Xwayland"]);
+$fails += eq("desktop patterns", $dp["patterns"], ["kde_plasma"]);
+$fails += eq("desktop wayland-only", installer.desktopPackages($cat, "wayfire", "slowroll")["install"], ["wayfire", "xorg-x11-server-Xwayland"]);
+$fails += eq("session", installer.sessionOf($cat, "plasma"), "plasma.desktop");
+$fails += eq("available leap", [installer.availableOn($cat["desktops"][0], "leap"), installer.availableOn($cat["desktops"][1], "leap"), installer.availableOn($cat["desktops"][1], "slowroll")], [true, false, true]);
+$js = installer.desktopsJs($cat, "leap");
+$fails += eq("js header", starts_with($js, ".pragma library"), true);
+$back = Json.decode(substr($js, index_of($js, "var desktops = ") + 15, strlen($js) - index_of($js, "var desktops = ") - 17));
+$fails += eq("js count", count($back), 3);
+$fails += eq("js unavailable wayfire/leap", [$back[0]["unavailable"], $back[1]["unavailable"], $back[1]["reason"], $back[2]["placeholder"]], [false, true, "Niedostępne w bazie leap", true]);
+$fails += eq("js preview", $back[0]["preview"], "previews/plasma.png");
+
+# ── distro.conf ──
+$conf = "# c\nBASE=\"tumbleweed\"\nLIVE_USER=\"liveuser\"\nINIT=\"systemd\"\n";
+$out = installer.setConfKeys($conf, ["BASE" => "leap", "ATOMIC" => "true", "INIT" => "zenitd"]);
+$fails += eq("conf replace", contains($out, "BASE=\"leap\"\n") && !contains($out, "tumbleweed") && contains($out, "INIT=\"zenitd\"\n"), true);
+$fails += eq("conf append", contains($out, "ATOMIC=\"true\"\n"), true);
+$fails += eq("conf keeps other", contains($out, "LIVE_USER=\"liveuser\"") && contains($out, "# c\n"), true);
+$fails += eq("conf idempotent", installer.setConfKeys($out, ["BASE" => "leap", "ATOMIC" => "true", "INIT" => "zenitd"]), $out);
+$fails += eq("sddm installer", installer.sddmInstaller("live"), "[Autologin]\nUser=live\nSession=zenit-installer.desktop\nRelogin=false\n");
+$fails += eq("sddm live", installer.sddmLive("live", "xfce.desktop"), "[Autologin]\nUser=live\nSession=xfce.desktop\nRelogin=false\n");
+
+# ── zsi / ztools ──
+$fails += eq("toml version", ztools.versionFromToml("[package]\nname = \"zsi\"\nversion = \"0.3.1\"\n"), "0.3.1");
+$fails += eq("toml no version", ztools.versionFromToml("[package]\nname = \"x\"\n"), null);
+$fails += eq("toml url", ztools.tomlUrl("Zenit-Linux", "zsi"), "https://raw.githubusercontent.com/Zenit-Linux/zsi/main/Z%23.toml");
+$fails += eq("release urls", ztools.releaseUrls("Zenit-Linux", "zsi", "0.3.1"), [
+    "https://github.com/Zenit-Linux/zsi/releases/download/0.3.1/zsi", "https://github.com/Zenit-Linux/zsi/releases/download/v0.3.1/zsi"]);
+$fails += eq("release urls v-prefix in", ztools.releaseUrls("Zenit-Linux", "zzc", "v1.0.0")[0], "https://github.com/Zenit-Linux/zzc/releases/download/1.0.0/zzc");
+
+# ── podpis atomowy: wektor testowy RFC 4231 (przypadek 2) ──
+$fails += eq("hmac rfc4231", outputs.atomicSignature("Jefe", "what do ya want for nothing?"), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+
+# ── atomic w ctx pkgCtx ──
+$fails += eq("atomic flag", [config.atomicOn($c), config.atomicOn(mk($tmp, "", ["atomic.enabled=true"]))], [false, true]);
+
+Os.removeAll($tmp);
+echo "wynik: " . ($fails === 0 ? "wszystko OK" : $fails . " niepowodzeń");
+exit($fails === 0 ? 0 : 1);
