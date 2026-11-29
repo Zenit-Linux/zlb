@@ -29,7 +29,7 @@ func manifest($tpl) {
 func pkgList($tpl) {
     $l = "# packages/zlb.list — pakiety obrazu (składnia: docs/PACKAGES.md)\n# nazwa | @pattern:nazwa | -blokada | !usuń-po-instalacji | nazwa@repo | [arch=x86_64] nazwa | %include plik\n\n";
     $l .= "# baza\nfilesystem glibc glibc-locale-base timezone\nbash coreutils util-linux findutils grep sed gawk less nano which procps psmisc\nzypper rpm shadow sudo\n\n";
-    $l .= "# jądro, firmware, initramfs live\nkernel-default kernel-firmware-all dracut kmod udev\n[arch=x86_64] ucode-intel ucode-amd\n\n";
+    $l .= "# jądro, firmware, initramfs live\nkernel-default kernel-firmware-all dracut kmod udev\n# dracut dmsquash-live: moduł dm (dmsetup) i img-lib\ndevice-mapper tar gzip cpio xz\n[arch=x86_64] ucode-intel ucode-amd\n\n";
     $l .= "# sieć\niproute2 iputils dhcpcd openssh-server ca-certificates ca-certificates-mozilla\n\n";
     $l .= "# bootloader i narzędzia obrazu (potrzebne w systemie docelowym)\ngrub2\n[arch=x86_64] grub2-i386-pc grub2-x86_64-efi shim\n";
     if ($tpl === "zenit") { $l .= "\n# systemd bywa wciągany jako zależność: zpm (atrapa + blokady) albo, bez zpm, rpm -e --nodeps po instalacji\n[init=zenitd] !systemd\n"; }
