@@ -11,7 +11,7 @@ func defaults() {
     return [
         "distro" => [
             "name" => "Zenit Linux", "id" => "zenit", "version" => "rolling", "codename" => "",
-            "arch" => "x86_64", "base" => "opensuse-tumbleweed",
+            "arch" => "x86_64", "base" => "tumbleweed", "base_version" => "", "release_package" => "",
             "hostname" => "zenit", "locale" => "en_US.UTF-8", "keymap" => "us", "timezone" => "UTC",
             "iso_label" => "", "publisher" => "Zenit Linux", "url" => ""
         ],
@@ -36,6 +36,23 @@ func defaults() {
             "systemd_packages" => ["systemd", "systemd-sysvcompat"]
         ],
         "users" => [ "root_password_hash" => "", "lock_root" => false, "account" => [] ],
+        "atomic" => [
+            "enabled" => false, "packages" => ["transactional-update", "snapper", "btrfsprogs"],
+            "secret_env" => "ZLB_ATOMIC_SECRET", "sign" => true, "require_secret" => false
+        ],
+        "installer" => [
+            "mode" => "none", "source" => "git", "repo" => "https://github.com/Zenit-Linux/Installer.git", "ref" => "main",
+            "path" => "", "dist" => "dist", "compile" => "auto",
+            "packages" => ["calamares", "python3-PyYAML", "sudo", "NetworkManager", "NetworkManager-applet"],
+            "fullscreen_packages" => ["openbox", "sddm", "yad", "xsetroot", "xset", "xorg-x11-server", "xf86-input-libinput"],
+            "live_dm" => "sddm"
+        ],
+        "desktop" => [ "id" => "" ],
+        "zsi" => [
+            "enabled" => true, "org" => "Zenit-Linux", "tools" => ["zsi", "zsc"], "versions" => [], "binary_dir" => "",
+            "core" => "git", "core_repo" => "https://github.com/Zenit-Linux/Z-Sharp.git", "core_ref" => "main", "core_path" => "",
+            "packages" => []
+        ],
         "live" => [
             "enabled" => true, "user" => "live", "password_hash" => "", "groups" => ["wheel", "audio", "video"],
             "autologin" => true, "overlay" => "tmpfs", "kernel_params" => ["rd.live.image", "quiet"]
@@ -72,7 +89,22 @@ func validate($c): array {
     if (util.get($c, "live.enabled") === true && !userOk(util.get($c, "live.user", ""))) { $e[] = "live.user: nazwa użytkownika [a-z_][a-z0-9_-]*"; }
     if (!preg_ok(util.get($c, "distro.id", ""))) { $e[] = "distro.id: dozwolone [a-z0-9._-], niepuste"; }
     if (strval(util.get($c, "distro.version", "")) === "") { $e[] = "distro.version: wymagane"; }
-    if (util.get($c, "distro.base") !== "opensuse-tumbleweed") { $e[] = "distro.base: obsługiwane tylko 'opensuse-tumbleweed'"; }
+    if (!in_array(baseName($c), ["tumbleweed", "slowroll", "leap"])) { $e[] = "distro.base: tumbleweed | slowroll | leap (jest '" . strval(util.get($c, "distro.base")) . "')"; }
+    if (baseName($c) === "leap" && !versionOk(baseVersion($c))) { $e[] = "distro.base_version: dla leap wymagana wersja np. 16.0 albo 15.6 (jest '" . baseVersion($c) . "')"; }
+    if (!in_array(util.get($c, "installer.mode"), ["none", "fullscreen", "live-desktop"])) { $e[] = "installer.mode: none | fullscreen | live-desktop"; }
+    if (!in_array(util.get($c, "installer.source"), ["git", "path"])) { $e[] = "installer.source: git | path"; }
+    if (util.get($c, "installer.mode") !== "none" && util.get($c, "installer.source") === "path" && strval(util.get($c, "installer.path", "")) === "") { $e[] = "installer.path: wymagane dla installer.source = path"; }
+    if (!in_array(util.get($c, "installer.compile"), ["auto", "yes", "no"])) { $e[] = "installer.compile: auto | yes | no (kompilacja modułu Z# zzc-em)"; }
+    if (util.get($c, "installer.mode") === "live-desktop" && strval(util.get($c, "desktop.id", "")) === "") { $e[] = "desktop.id: wymagane dla installer.mode = live-desktop"; }
+    if (util.get($c, "installer.mode") !== "live-desktop" && strval(util.get($c, "desktop.id", "")) !== "") { $e[] = "desktop.id: środowisko graficzne w obrazie jest dostępne tylko dla installer.mode = live-desktop (przy fullscreen/none wybiera je użytkownik w instalatorze)"; }
+    if (strval(util.get($c, "desktop.id", "")) !== "" && !preg_ok(util.get($c, "desktop.id"))) { $e[] = "desktop.id: dozwolone [a-z0-9._-]"; }
+    if (!in_array(util.get($c, "zsi.core"), ["git", "path", "none"])) { $e[] = "zsi.core: git | path | none (źródło rdzenia Z-Sharp: stdlib + runtime w /usr/share/z-sharp)"; }
+    if (util.get($c, "zsi.core") === "path" && strval(util.get($c, "zsi.core_path", "")) === "") { $e[] = "zsi.core_path: wymagane dla zsi.core = path"; }
+    foreach (util.asList(util.get($c, "zsi.tools")) as $t) {
+        if (!preg_ok($t)) { $e[] = "zsi.tools: nieprawidłowa nazwa narzędzia '" . strval($t) . "'"; }
+    }
+    if (!charsOk(util.get($c, "zsi.org", ""), "_")) { $e[] = "zsi.org: nazwa organizacji GitHub (litery, cyfry, '-', '_')"; }
+    if (util.get($c, "atomic.enabled") === true && !charsOk(util.get($c, "atomic.secret_env", ""), "_")) { $e[] = "atomic.secret_env: nazwa zmiennej środowiska z sekretem (np. ZLB_ATOMIC_SECRET)"; }
     if (!in_array(util.get($c, "init.system"), ["zenitd", "systemd", "custom", "none"])) { $e[] = "init.system: zenitd | systemd | custom | none"; }
     if (!in_array(util.get($c, "packages.manager"), ["auto", "zypper", "zpm"])) { $e[] = "packages.manager: auto | zypper | zpm"; }
     if (util.get($c, "init.system") === "custom" && !starts_with(strval(util.get($c, "init.custom.init_path", "")), "/")) { $e[] = "init.custom.init_path: wymagana ścieżka bezwzględna (np. /sbin/openrc-init) dla init.system = custom"; }
@@ -241,4 +273,46 @@ func userOk($s): bool {
         if (!((is_alnum($ch) && lower($ch) === $ch)) && $ch !== "_" && $ch !== "-") { return false; }
     }
     return true;
+}
+
+
+# ── baza openSUSE ──
+# znormalizowana nazwa bazy: tumbleweed | slowroll | leap ("opensuse-tumbleweed" z wcześniejszych wersji = tumbleweed)
+func baseName($c): string {
+    $b = strval(util.get($c, "distro.base", "tumbleweed"));
+    if (starts_with($b, "opensuse-")) { $b = substr($b, 9); }
+    return lower($b);
+}
+
+# wersja bazy: dla leap z distro.base_version; dla pozostałych pusta
+func baseVersion($c): string {
+    return baseName($c) === "leap" ? strval(util.get($c, "distro.base_version", "")) : "";
+}
+
+# "16.0", "15.6" — dwie liczby rozdzielone kropką
+func versionOk($v): bool {
+    $p = split(strval($v), ".");
+    if (count($p) !== 2) { return false; }
+    foreach ($p as $part) {
+        if ($part === "") { return false; }
+        foreach (chars($part) as $ch) { if (!is_digit($ch)) { return false; } }
+    }
+    return true;
+}
+
+func baseMajor($c): int {
+    $v = baseVersion($c);
+    return $v === "" ? 0 : intval(split($v, ".")[0]);
+}
+
+# ── instalator, atomowość ──
+func installerMode($c): string { return strval(util.get($c, "installer.mode", "none")); }
+func atomicOn($c): bool { return util.get($c, "atomic.enabled") === true; }
+
+# pakiet z plikami wydania bazy (os-release itd.): tumbleweed/slowroll/leap<16 → openSUSE-release, leap 16+ → Leap-release;
+# distro.release_package nadpisuje (np. gdy nazwa się zmieni)
+func releasePackage($c): string {
+    $o = strval(util.get($c, "distro.release_package", ""));
+    if ($o !== "") { return $o; }
+    return (baseName($c) === "leap" && baseMajor($c) >= 16) ? "Leap-release" : "openSUSE-release";
 }
