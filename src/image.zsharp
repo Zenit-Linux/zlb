@@ -96,12 +96,19 @@ func stageBoot($x) {
         "search --no-floppy --set=root --label " . $x->cfg("distro.iso_label") . "\nset prefix=(\$root)/boot/grub2\nconfigfile (\$root)/boot/grub2/grub.cfg\n", 420);
 }
 
+# moduły opcjonalne (grafika): w nowszych GRUB-ach niektórych nie ma (np. efi_uga usunięto w GRUB 2.16) — pomijane, gdy brak pliku .mod
 func mkimage($x, $plat, $out) {
-    $mods = "iso9660 part_gpt part_msdos fat normal linux search search_label configfile echo test all_video loopback squash4 ls chain boot gzio";
-    if ($plat === "i386-pc") { $mods .= " biosdisk"; } else { $mods .= " efi_gop"; }
-    if ($plat === "x86_64-efi") { $mods .= " efi_uga"; }
-    $x->r->run([grubTool($x), "-O", $plat, "-o", $out, "-p", "/boot/grub2", "-d", grubModDir($x, $plat),
-        "-c", util.pjoin($x->isoroot(), "boot/grub2/early.cfg"), ...split($mods, " ")]);
+    $mods = ["iso9660", "part_gpt", "part_msdos", "fat", "normal", "linux", "search", "search_label", "configfile", "echo", "test", "loopback", "squash4", "ls", "chain", "boot", "gzio"];
+    $opt = ["all_video"];
+    if ($plat === "i386-pc") { $mods[] = "biosdisk"; } else { $opt[] = "efi_gop"; }
+    if ($plat === "x86_64-efi") { $opt[] = "efi_uga"; }
+    $dir = grubModDir($x, $plat);
+    foreach ($opt as $m) {
+        if ($x->r->dry || Os.isFile(util.pjoin($dir, $m . ".mod"))) { $mods[] = $m; }
+        else { util.warn("GRUB " . $plat . ": brak modułu " . $m . " — pomijam"); }
+    }
+    $x->r->run([grubTool($x), "-O", $plat, "-o", $out, "-p", "/boot/grub2", "-d", $dir,
+        "-c", util.pjoin($x->isoroot(), "boot/grub2/early.cfg"), ...$mods]);
 }
 
 func stageBios($x) {
