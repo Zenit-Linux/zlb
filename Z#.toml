@@ -1,6 +1,6 @@
 [package]
 name = "zlb"
-version = "0.2.0"
+version = "0.1.0"
 kind = "bin"
 entry = "src/main.zsharp"
 description = "zlb — Zenit Linux Builder: produkcyjne obrazy ISO z openSUSE (Tumbleweed, Slowroll, Leap); zenitd lub systemd, wariant atomowy, instalator"
