@@ -2,6 +2,7 @@ import Std.Os;
 import Std.Path;
 import Workspace.util;
 import Workspace.config;
+import Workspace.installer;
 
 ##
  * system — konfiguracja systemu w rootfs bez systemd-owych narzędzi (hostnamectl/localectl/timedatectl):
@@ -82,8 +83,20 @@ func zpmInImage($x) {
     return true;
 }
 
+##
+ * Znacznik systemu atomowego: /etc/zenit/atomic. Czytają go zenit-atomic-setup (instalator: root ro + overlay /etc + snapper)
+ * i zenit-atomic (nakładka na transactional-update). Sam obraz live pozostaje squashfs (tylko do odczytu).
+##
+func atomic($x) {
+    if (!config.atomicOn($x->c)) { return false; }
+    if (config.installerMode($x->c) === "none") { util.warn("atomic.enabled bez instalatora (installer.mode = none): znacznik trafi do obrazu, ale nic nie ustawi roota jako ro"); }
+    put($x, "etc/zenit/atomic", "# Zenit Linux — wariant atomowy (root tylko do odczytu, zmiany przez transactional-update)\nATOMIC=true\nBASE=" . config.baseName($x->c) . "\n");
+    return true;
+}
+
 func configure($x) {
     basics($x);
+    atomic($x);
     users($x);
     zpmInImage($x);
 }
