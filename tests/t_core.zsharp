@@ -186,7 +186,7 @@ $fails += eq("pkg init cond name", pkglist.parse($tmp . "/packages/init.list", [
 Os.writeFile($tmp . "/p2.toml", "[distro]\nid = \"t\"\nversion = \"1\"\n[init]\nsystem = \"custom\"\n[init.custom]\ninit_path = \"/sbin/x-init\"\npackages = [\"x-init\"]\n[packages]\nlist = \"packages/zlb.list\"\n");
 Os.mkdir($tmp . "/pp"); Os.mkdir($tmp . "/pp/packages"); Os.writeFile($tmp . "/pp/packages/zlb.list", "bash\n"); Os.writeFile($tmp . "/pp/zlb.toml", Os.readFile($tmp . "/p2.toml"));
 $xp = new Ctx(config.load($tmp . "/pp/zlb.toml"), new Runner(true), []);
-$fails += eq("custom packages merged", packages.resolve($xp)["install"], ["bash", "x-init"]);
+$fails += eq("custom packages merged", packages.resolve($xp)["install"], ["bash", "x-init", "openSUSE-release"]);
 
 # ── repos: zypperBase przez zpm ──
 $xz = new Ctx(cfgWith($tmp, ["packages.manager=zpm"]), new Runner(true), []);
