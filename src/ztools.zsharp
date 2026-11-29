@@ -1,0 +1,113 @@
+import Std.Os;
+import Std.Path;
+import Std.Toml;
+import Workspace.util;
+
+##
+ * ztools — interpreter Z# w systemie: zsi (+ zsc, którego zsi używa do natywnej kompilacji) w /usr/bin
+ * oraz rdzeń Z-Sharp (stdlib + runtime) w /usr/share/z-sharp. Skrypty i programy Z# (m.in. moduły instalatora)
+ * działają więc na każdym zainstalowanym systemie Zenit Linux.
+ *
+ * Skąd: https://github.com/<zsi.org>/<narzędzie>/releases/download/<wersja>/<narzędzie>
+ * Wersja: pole [package] version z Z#.toml repozytorium narzędzia (main), chyba że zsi.versions.<narzędzie> ją wymusza.
+ * Tag wydania bywa "1.2.3" albo "v1.2.3" — próbowane są oba.
+ * zsi.binary_dir: katalog z już pobranymi binarkami (CI) — wtedy sieć nie jest używana dla narzędzi.
+##
+
+func tomlUrl($org, $tool): string {
+    return "https://raw.githubusercontent.com/" . $org . "/" . $tool . "/main/Z%23.toml";
+}
+
+func versionFromToml($text) {
+    $t = Toml.decode($text);
+    $pkg = $t["package"] ?? [];
+    $v = $pkg["version"] ?? ($t["version"] ?? null);
+    return $v === null ? null : strval($v);
+}
+
+# adresy do wypróbowania (kolejno): tag bez i z prefiksem "v"
+func releaseUrls($org, $tool, $ver): array {
+    $v = starts_with($ver, "v") ? substr($ver, 1) : $ver;
+    $base = "https://github.com/" . $org . "/" . $tool . "/releases/download/";
+    return [$base . $v . "/" . $tool, $base . "v" . $v . "/" . $tool];
+}
+
+func resolveVersion($x, $tool) {
+    $forced = $x->cfg("zsi.versions." . $tool, "");
+    if ($forced !== null && strval($forced) !== "") { return strval($forced); }
+    if ($x->r->dry) { return "<wersja z Z#.toml>"; }
+    $r = $x->r->capture(["curl", "-fsSL", "--retry", "3", tomlUrl($x->cfg("zsi.org"), $tool)]);
+    if ($r["status"] !== 0) { util.die("nie można pobrać Z#.toml narzędzia " . $tool . " z " . tomlUrl($x->cfg("zsi.org"), $tool)); }
+    $v = versionFromToml($r["stdout"]);
+    if ($v === null || $v === "") { util.die("Z#.toml narzędzia " . $tool . " nie ma [package] version"); }
+    return $v;
+}
+
+# instaluje jedno narzędzie do rootfs/usr/bin; zwraca użytą wersję
+func installTool($x, $tool) {
+    $dst = util.pjoin($x->rootfs(), "usr/bin/" . $tool);
+    $x->r->mkdir(util.pjoin($x->rootfs(), "usr/bin"));
+    $bd = strval($x->cfg("zsi.binary_dir", ""));
+    if ($bd !== "") {
+        $src = util.pjoin(util.absPath($bd, $x->c["_root"]), $tool);
+        if ($x->r->dry || Os.isFile($src)) {
+            $x->r->run(["install", "-m", "0755", $src, $dst]);
+            $vf = $src . ".version";
+            return (!$x->r->dry && Os.isFile($vf)) ? trim(Os.readFile($vf)) : "binary_dir";
+        }
+        util.warn("zsi.binary_dir nie zawiera " . $tool . " — pobieram z GitHub");
+    }
+    $ver = resolveVersion($x, $tool);
+    $urls = releaseUrls($x->cfg("zsi.org"), $tool, $ver);
+    $got = false;
+    foreach ($urls as $u) {
+        $st = $x->r->run(["curl", "-fsSL", "--retry", "3", "-o", $dst, $u], ["ok" => true]);
+        if ($st === 0) { $got = true; break; }
+    }
+    if (!$got) { util.die("nie udało się pobrać " . $tool . " " . $ver . " (próbowano: " . join($urls, ", ") . ")"); }
+    $x->r->run(["chmod", "0755", $dst]);
+    return $ver;
+}
+
+# rdzeń Z-Sharp: tylko to, czego potrzebują zsi/zsc/zzc w czasie działania
+func installCore($x) {
+    $how = strval($x->cfg("zsi.core"));
+    if ($how === "none") { return false; }
+    $src = "";
+    if ($how === "path") { $src = util.absPath($x->cfg("zsi.core_path"), $x->c["_root"]); }
+    else {
+        $src = util.pjoin($x->p["cache_dir"], "z-sharp-src");
+        $ref = $x->cfg("zsi.core_ref");
+        if (Os.isDir(util.pjoin($src, ".git"))) {
+            $x->r->run(["git", "-C", $src, "fetch", "--depth", "1", "origin", $ref]);
+            $x->r->run(["git", "-C", $src, "checkout", "--force", "FETCH_HEAD"]);
+        } else {
+            $x->r->mkdir($x->p["cache_dir"]);
+            $x->r->run(["git", "clone", "--depth", "1", "--branch", $ref, $x->cfg("zsi.core_repo"), $src]);
+        }
+    }
+    $dst = util.pjoin($x->rootfs(), "usr/share/z-sharp");
+    $x->r->mkdir($dst);
+    foreach (["stdlib", "runtime", "lib"] as $d) {
+        $s = util.pjoin($src, $d);
+        if ($x->r->dry || Os.isDir($s)) { $x->r->run(["cp", "-a", "--", $s, $dst . "/"]); }
+    }
+    $x->r->run(["cp", "-a", "--", util.pjoin($src, "Z#.toml"), $dst . "/"], ["ok" => true]);
+    $x->r->mkdir(util.pjoin($x->rootfs(), "etc/profile.d"));
+    $x->r->write(util.pjoin($x->rootfs(), "etc/profile.d/z-sharp.sh"),
+        "# Zenit Linux: rdzeń Z# (stdlib + runtime) dla zsi / zsc / zzc\nexport ZS_HOME=/usr/share/z-sharp\n", 420);
+    return true;
+}
+
+func install($x) {
+    if (!$x->cfg("zsi.enabled")) { return false; }
+    $lines = [];
+    foreach (util.asList($x->cfg("zsi.tools")) as $t) {
+        $lines[] = $t . "=" . installTool($x, strval($t));
+    }
+    $core = installCore($x);
+    $x->r->mkdir(util.pjoin($x->rootfs(), "etc/zenit"));
+    $x->r->write(util.pjoin($x->rootfs(), "etc/zenit/ztools.conf"),
+        "# zarządzane przez zlb (etap ztools)\n" . join($lines, "\n") . "\nZS_HOME=" . ($core ? "/usr/share/z-sharp" : "") . "\n", 420);
+    return true;
+}
