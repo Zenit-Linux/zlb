@@ -15,3 +15,7 @@ ffmpeg@packman         # z konkretnego repozytorium (alias z [repos])
 ```
 Klucze warunków: `arch`, `profile`, `init`, `tag`. Błędy wskazują `plik:linia`. Pakiet jednocześnie instalowany i blokowany jest błędem.
 Wynik sprawdzisz: `zlb list-packages [--profile P --tag T --arch A]`.
+
+
+## Warunki dodane w 0.2
+`[base=tumbleweed|slowroll|leap]`, `[mode=none|fullscreen|live-desktop]` (installer.mode), `[atomic=yes|no]`, `[desktop=<id>]` (desktop.id; puste poza live-desktop). Łączenie jak dotąd: `[base=leap,atomic=yes] pakiet`, negacja `!=`.
