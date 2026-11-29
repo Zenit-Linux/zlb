@@ -8,6 +8,8 @@ zypper rpm shadow sudo
 
 # jądro, firmware, initramfs live
 kernel-default kernel-firmware-all dracut kmod udev
+# dracut dmsquash-live: moduł dm (dmsetup) i img-lib
+device-mapper tar gzip cpio xz
 [arch=x86_64] ucode-intel ucode-amd
 
 # sieć
