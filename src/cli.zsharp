@@ -12,7 +12,7 @@ import Workspace.scaffold;
 import Workspace.verify;
 import Workspace.manifest;
 
-func version(): string { return "zlb 0.1.0"; }
+func version(): string { return "zlb 0.2.0"; }
 
 func usage(): void {
     echo "zlb — Zenit Linux Builder: obrazy ISO z openSUSE Tumbleweed (zenitd zamiast systemd)";
