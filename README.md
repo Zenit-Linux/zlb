@@ -1,8 +1,8 @@
 # zlb
 Source code of Zenit Linux Builder.
 
-**zlb** buduje produkcyjne obrazy ISO (live, hybrydowe BIOS + UEFI) z **openSUSE Tumbleweed** — przede wszystkim dla
-**Zenit Linux**, ale nadaje się do dowolnej dystrybucji opartej na Tumbleweed. Napisany w całości w [Z#](https://github.com/Zenit-Linux/Z-Sharp).
+**zlb** buduje produkcyjne obrazy ISO (live, hybrydowe BIOS + UEFI) z **openSUSE** (Tumbleweed, Slowroll albo Leap) — przede wszystkim dla
+**Zenit Linux**, ale nadaje się do dowolnej dystrybucji opartej na openSUSE. Napisany w całości w [Z#](https://github.com/Zenit-Linux/Z-Sharp).
 Zamiast KIWI NG: prosty, deterministyczny potok etapów, jeden manifest, zwykłe skrypty powłoki jako hooki.
 
 Wybierasz init obrazu: **systemd**, **zenitd**, **własny** (`custom`: OpenRC, runit, s6…) albo **none** — [docs/INIT.md](docs/INIT.md).
