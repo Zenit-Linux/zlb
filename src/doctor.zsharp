@@ -16,7 +16,9 @@ func tools($c) {
         ["mksquashfs", "squashfs", $iso || in_array("squashfs", $fmts)], ["sha256sum", "coreutils", util.get($c, "checksums.sha256")],
         ["xorriso", "xorriso", $iso], ["mkfs.vfat", "dosfstools", $iso && util.get($c, "boot.uefi")],
         ["mmd", "mtools", $iso && util.get($c, "boot.uefi")], ["mcopy", "mtools", $iso && util.get($c, "boot.uefi")],
-        ["git", "git", util.get($c, "init.system") === "zenitd" && util.get($c, "init.source") === "git"],
+        ["git", "git", (util.get($c, "init.system") === "zenitd" && util.get($c, "init.source") === "git") || (config.installerMode($c) !== "none" && util.get($c, "installer.source") === "git") || (util.get($c, "zsi.enabled") && util.get($c, "zsi.core") === "git")],
+        ["curl", "curl", util.get($c, "zsi.enabled") === true],
+        ["zzc", "zzc (https://github.com/Zenit-Linux/zzc/releases)", util.get($c, "installer.compile") === "yes" && config.installerMode($c) !== "none"],
         ["z#", "(Z# — https://github.com/Zenit-Linux/Z-Sharp)", util.get($c, "init.system") === "zenitd" && util.get($c, "init.build")],
         ["zpm", "zpm (Zenit Package Manager)", config.manager($c) === "zpm"], ["rpmbuild", "rpm-build (atrapa zpm)", config.manager($c) === "zpm"],
         ["tar", "tar", in_array("tar", $fmts)], ["zstd", "zstd", in_array("tar", $fmts)], ["gpg", "gpg2", util.get($c, "checksums.sign_key", "") !== ""]
