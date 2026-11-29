@@ -22,13 +22,13 @@ func manifest($tpl) {
     if ($tpl === "zenit") {
         $m .= "source = \"git\"\nrepo = \"https://github.com/Zenit-Linux/zenitd.git\"\nref = \"main\"\nbuild = true              # host musi mieć z# (z# build --release)\ncompat = true             # systemctl/journalctl/reboot... jako aplety zenitd\ndefault_target = \"multi-user\"\nenable = [\"getty@tty1\"]\nremove_systemd = true\n";
     }
-    $m .= "\n[live]\nenabled = true\nuser = \"live\"\nautologin = true\n\n[boot]\nbios = true\nuefi = true\ntimeout = 5\n";
+    $m .= "\n[installer]\nmode = \"none\"             # none | fullscreen | live-desktop (+ [desktop] id)\n\n[atomic]\nenabled = false\n\n[zsi]\nenabled = false           # true: zsi+zsc+rdzeń Z# w systemie\n\n[live]\nenabled = true\nuser = \"live\"\nautologin = true\n\n[boot]\nbios = true\nuefi = true\ntimeout = 5\n";
     return $m;
 }
 
 func pkgList($tpl) {
     $l = "# packages/zlb.list — pakiety obrazu (składnia: docs/PACKAGES.md)\n# nazwa | @pattern:nazwa | -blokada | !usuń-po-instalacji | nazwa@repo | [arch=x86_64] nazwa | %include plik\n\n";
-    $l .= "# baza\nopenSUSE-release filesystem glibc glibc-locale-base timezone\nbash coreutils util-linux findutils grep sed gawk less nano which procps psmisc\nzypper rpm shadow sudo\n\n";
+    $l .= "# baza\nfilesystem glibc glibc-locale-base timezone\nbash coreutils util-linux findutils grep sed gawk less nano which procps psmisc\nzypper rpm shadow sudo\n\n";
     $l .= "# jądro, firmware, initramfs live\nkernel-default kernel-firmware-all dracut kmod udev\n[arch=x86_64] ucode-intel ucode-amd\n\n";
     $l .= "# sieć\niproute2 iputils dhcpcd openssh-server ca-certificates ca-certificates-mozilla\n\n";
     $l .= "# bootloader i narzędzia obrazu (potrzebne w systemie docelowym)\ngrub2\n[arch=x86_64] grub2-i386-pc grub2-x86_64-efi shim\n";
