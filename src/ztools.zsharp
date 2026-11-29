@@ -64,6 +64,12 @@ func installTool($x, $tool) {
         $st = $x->r->run(["curl", "-fsSL", "--retry", "3", "-o", $dst, $u], ["ok" => true]);
         if ($st === 0) { $got = true; break; }
     }
+    if (!$got) {
+        # brak wydania dla wersji z Z#.toml (np. main = 0.1.0, opublikowane tylko v0.0.1) — ostatnia deska ratunku: „latest release"
+        $lu = "https://github.com/" . $x->cfg("zsi.org") . "/" . $tool . "/releases/latest/download/" . $tool;
+        util.warn("brak wydania " . $tool . " " . $ver . " — próbuję najnowszego wydania: " . $lu);
+        if ($x->r->run(["curl", "-fsSL", "--retry", "3", "-o", $dst, $lu], ["ok" => true]) === 0) { $got = true; $ver = "latest"; }
+    }
     if (!$got) { util.die("nie udało się pobrać " . $tool . " " . $ver . " (próbowano: " . join($urls, ", ") . ")"); }
     $x->r->run(["chmod", "0755", $dst]);
     return $ver;
