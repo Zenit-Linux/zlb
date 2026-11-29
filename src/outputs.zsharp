@@ -3,10 +3,38 @@ import Std.Path;
 import Workspace.util;
 import Workspace.packages;
 import Workspace.manifest;
+import Workspace.config;
+import Std.Hash;
 
 ##
  * outputs — sumy kontrolne, podpis GPG (opcjonalny), manifest pakietów dla każdego pliku wynikowego.
 ##
+
+##
+ * Podpis obrazu atomowego: HMAC-SHA256 (klucz = sekret z zmiennej środowiska atomic.secret_env) liczony z treści
+ * pliku <obraz>.sha256. Wynik: <obraz>.atomic.sig. Sekret nigdy nie trafia do obrazu ani do logu.
+ * Weryfikacja: openssl dgst -sha256 -hmac "$SEKRET" <obraz>.sha256   (wynik = zawartość .atomic.sig po "= ")
+##
+func atomicSignature($secret, $sha256Line): string {
+    return Hash.hmacSha256($secret, $sha256Line);
+}
+
+func signAtomic($x, $f) {
+    if (!config.atomicOn($x->c) || !$x->cfg("atomic.sign")) { return false; }
+    $envName = strval($x->cfg("atomic.secret_env"));
+    $secret = Os.env($envName, "");
+    if ($secret === "") {
+        if ($x->cfg("atomic.require_secret")) { util.die("atomic.require_secret: brak sekretu w zmiennej środowiska " . $envName . " (utwórz sekret/zmienną repozytorium i przekaż do budowy)"); }
+        util.warn("atomic: brak sekretu w " . $envName . " — pomijam podpis .atomic.sig");
+        return false;
+    }
+    $sumFile = $f . ".sha256";
+    if ($x->r->dry) { $x->r->write($f . ".atomic.sig", "", 420); return true; }
+    if (!Os.isFile($sumFile)) { util.die("podpis atomowy wymaga checksums.sha256 = true (brak " . $sumFile . ")"); }
+    $sig = atomicSignature($secret, Os.readFile($sumFile));
+    $x->r->write($f . ".atomic.sig", "hmac-sha256 " . $sig . "  " . Path.basename($f) . "\n", 420);
+    return true;
+}
 
 func finalize($x, $files) {
     $od = $x->p["output_dir"];
@@ -18,6 +46,7 @@ func finalize($x, $files) {
         if ($x->cfg("checksums.sha256")) {
             $x->r->sh("cd " . util.shq($od) . " && sha256sum " . util.shq($name) . " > " . util.shq($name . ".sha256"));
         }
+        if (ends_with($name, ".iso") || ends_with($name, ".squashfs")) { signAtomic($x, $f); }
         $key = $x->cfg("checksums.sign_key");
         if ($key !== "") {
             $x->r->run(["gpg", "--batch", "--yes", "--armor", "--local-user", $key, "--detach-sign", "--output", $f . ".asc", $f]);
