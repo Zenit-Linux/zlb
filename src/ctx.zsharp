@@ -11,6 +11,7 @@ class Ctx {
     public $opts;
     public $pkgs = null;
     public $kver = "";
+    public $inst = null;      # katalog z checkoutem instalatora (installer.fetch), albo null
 
     public function __construct($c, $r, $opts = []) {
         $this->c = $c;
@@ -28,7 +29,12 @@ class Ctx {
     public function cfg($path, $default = null) { return util.get($this->c, $path, $default); }
 
     public function pkgCtx() {
-        return ["arch" => $this->arch(), "profile" => $this->cfg("build.profile"), "init" => config.initName($this->c), "tags" => util.asList($this->cfg("build.tags"))];
+        return [
+            "arch" => $this->arch(), "profile" => $this->cfg("build.profile"), "init" => config.initName($this->c),
+            "tags" => util.asList($this->cfg("build.tags")), "base" => config.baseName($this->c),
+            "mode" => config.installerMode($this->c), "atomic" => config.atomicOn($this->c) ? "yes" : "no",
+            "desktop" => strval($this->cfg("desktop.id", ""))
+        ];
     }
 
     # zmienne środowiskowe widoczne dla hooków
@@ -37,7 +43,10 @@ class Ctx {
             "ZLB_STAGE" => $stage, "ZLB_ARCH" => $this->arch(), "ZLB_DISTRO_ID" => $this->cfg("distro.id"),
             "ZLB_DISTRO_NAME" => $this->cfg("distro.name"), "ZLB_VERSION" => strval($this->cfg("distro.version")),
             "ZLB_INIT" => $this->initSystem(), "ZLB_PROFILE" => $this->cfg("build.profile"),
-            "ZLB_HOSTNAME" => $this->cfg("distro.hostname"), "ZLB_LIVE_USER" => $this->cfg("live.user")
+            "ZLB_HOSTNAME" => $this->cfg("distro.hostname"), "ZLB_LIVE_USER" => $this->cfg("live.user"),
+            "ZLB_BASE" => config.baseName($this->c), "ZLB_BASE_VERSION" => config.baseVersion($this->c),
+            "ZLB_INSTALLER_MODE" => config.installerMode($this->c), "ZLB_ATOMIC" => config.atomicOn($this->c) ? "true" : "false",
+            "ZLB_DESKTOP" => strval($this->cfg("desktop.id", ""))
         ];
     }
 
