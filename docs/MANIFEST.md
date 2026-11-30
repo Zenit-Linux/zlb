@@ -31,7 +31,7 @@ Gdy `sign` i w zmiennej `secret_env` jest sekret, obok obrazu powstaje `<obraz>.
 **`[installer]`** — instalator Zenit Linux (repo Installer: Calamares + moduły Z#). `mode`: `none` \| `fullscreen` (pełnoekranowy
 instalator zamiast środowiska graficznego) \| `live-desktop` (tryb live ze środowiskiem `desktop.id` + skrót instalatora).
 `source` (`git` \| `path`), `repo`, `ref`, `path`, `dist` (katalog z nakładką rootfs, `dist`), `compile` (`auto` \| `yes` \| `no`: kompilacja
-modułu `zenitdesktopjob` zzc-em do binarki), `packages`, `fullscreen_packages`, `live_dm` (sddm).
+modułu `zenitdesktopjob` oraz skryptów `/usr/bin/zenit-*` (`#!/usr/bin/zsi`) zzc-em do natywnych binarek — sesja autologin nie zależy wtedy od zsi/LLVM w systemie live), `packages`, `fullscreen_packages`, `live_dm` (sddm).
 
 **`[desktop]`** — `id`: środowisko trybu live (id z `desktops.json` instalatora, np. `plasma`). Dozwolone **tylko** z `installer.mode = live-desktop`
 (wtedy wymagane); przy `fullscreen`/`none` musi być puste — środowisko wybiera użytkownik w instalatorze. Pakiety środowiska
