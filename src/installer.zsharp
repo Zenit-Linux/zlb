@@ -208,17 +208,23 @@ func apply($x) {
     if ($cat !== null) { $x->r->write(util.pjoin($root, jsRel()), desktopsJs($cat, $base), 420); }
 
     # autologin DM
+    # Nazwy z prefiksem "zz-": drop-iny SDDM są stosowane alfabetycznie, a pakiety (np. kde_settings.conf, branding) potrafią
+    # zerować [Autologin] — plik zaczynający się od cyfry przegrywał z nimi i SDDM pokazywał ekran logowania.
     $dmd = util.pjoin($root, "etc/sddm.conf.d");
     $x->r->mkdir($dmd);
+    foreach (["10-zenit-installer.conf", "10-zenit-live.conf", "zz-zenit-installer.conf", "zz-zenit-live.conf"] as $old) {
+        $x->r->run(["rm", "-f", util.pjoin($dmd, $old)]);
+    }
     if ($mode === "fullscreen") {
-        $x->r->write(util.pjoin($dmd, "10-zenit-installer.conf"), sddmInstaller($user), 420);
+        $x->r->write(util.pjoin($dmd, "zz-zenit-installer.conf"), sddmInstaller($user), 420);
     } else {
-        $x->r->run(["rm", "-f", util.pjoin($dmd, "10-zenit-installer.conf")]);
         if ($session === "" && !$x->r->dry) { util.die("tryb live-desktop: brak pola session dla środowiska " . $x->cfg("desktop.id") . " w katalogu instalatora"); }
-        $x->r->write(util.pjoin($dmd, "10-zenit-live.conf"), sddmLive($user, $session), 420);
+        $x->r->write(util.pjoin($dmd, "zz-zenit-live.conf"), sddmLive($user, $session), 420);
         # skrót instalatora startuje Calamares bezpośrednio w bieżącej sesji + kopia na pulpit nowych kont
         $x->r->chrootSh($root, "f=/usr/share/applications/zenit-install.desktop; if [ -f $f ]; then sed -i 's|^Exec=.*|Exec=/usr/bin/zenit-installer|' $f; install -D -m 0755 $f /etc/skel/Desktop/zenit-install.desktop; fi");
     }
+    # PAM niektórych dystrybucji dopuszcza bezhasłowy autologin tylko członkom tych grup (autologin / nopasswdlogin)
+    $x->r->chrootSh($root, "for g in autologin nopasswdlogin; do { getent group $g >/dev/null || groupadd -r $g || true; usermod -aG $g " . util.shq($user) . " || true; }; done");
     $x->r->chrootSh($root, "chmod 0755 /usr/bin/zenit-* 2>/dev/null || true; chmod 0440 /etc/sudoers.d/* 2>/dev/null || true");
 
     # moduł Calamaresa napisany w Z#: prekompilacja zzc-em (niezależność od zsi w systemie live)
