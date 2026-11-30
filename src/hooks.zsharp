@@ -60,8 +60,19 @@ func runChroot($x, $h, $stage) {
     }
 }
 
+# hook hosta: uruchamiany z kopii z chmod 0755 w katalogu roboczym — nie zależy od bitu +x w repozytorium
+# (zip / upload przez WWW / część systemów plików go gubi; wcześniej: „Permission denied”, kod 126)
 func runHost($x, $h, $stage) {
-    $x->r->run([$h["path"]], ["env" => $x->hostEnv($stage)]);
+    $tmp = util.pjoin($x->p["work_dir"], "hooks-host");
+    $x->r->mkdir($tmp);
+    $dst = util.pjoin($tmp, $h["name"]);
+    $x->r->cpa($h["path"], $dst);
+    $x->r->run(["chmod", "0755", $dst]);
+    try {
+        $x->r->run([$dst], ["env" => $x->hostEnv($stage)]);
+    } finally {
+        $x->r->rmrf($tmp);
+    }
 }
 
 ##
@@ -84,7 +95,7 @@ func needsChroot($x, $stage): bool {
     return false;
 }
 
-# kontrola jakości: czy hooki są wykonywalne / mają shebang
+# kontrola jakości: czy hooki mają shebang (bit +x nie jest wymagany — zlb nadaje go na kopii)
 func lint($x) {
     $issues = [];
     foreach (concatStages($x) as $e) {
@@ -92,7 +103,7 @@ func lint($x) {
         $first = "";
         $ls = Os.readLines($h["path"]);
         if (count($ls) > 0) { $first = $ls[0]; }
-        if (!starts_with($first, "#!")) { $issues[] = $h["path"] . ": brak shebanga w pierwszej linii (hook jest uruchamiany bezpośrednio)"; }
+        if (!starts_with($first, "#!")) { $issues[] = $h["path"] . ": brak shebanga w pierwszej linii (hook jest uruchamiany bezpośrednio, z kopii z chmod 0755)"; }
     }
     return $issues;
 }
