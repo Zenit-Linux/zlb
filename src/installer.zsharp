@@ -223,6 +223,7 @@ func apply($x) {
 
     # moduł Calamaresa napisany w Z#: prekompilacja zzc-em (niezależność od zsi w systemie live)
     compileJob($x);
+    compileScripts($x);
     enableDm($x);
     return true;
 }
@@ -238,6 +239,42 @@ func compileJob($x) {
     }
     $dir = util.pjoin($x->rootfs(), "etc/calamares/modules/zenitdesktopjob");
     $x->r->run(["zzc", util.pjoin($dir, "main.zsharp"), "-o", util.pjoin($dir, "zenitdesktopjob.bin")], ["ok" => $how === "auto"]);
+    return true;
+}
+
+# Skrypty instalatora (#!/usr/bin/zsi: zenit-installer-session, zenit-installer, zenit-live-chooser, ...) → natywne binarki zzc.
+# Sesja logowania (autologin SDDM) nie zależy wtedy od zsi/zsc/LLVM w systemie live: gdy interpreter nie wystartuje,
+# sesja kończy się natychmiast i SDDM wraca do ekranu logowania zamiast uruchomić instalator. Skrypt zostaje, jeśli kompilacja się nie uda.
+func compileScripts($x) {
+    $how = strval($x->cfg("installer.compile"));
+    if ($how === "no") { return false; }
+    if (Os.which("zzc") === null) {
+        if ($how === "yes") { util.die("installer.compile = yes, ale na hoście nie ma zzc"); }
+        util.info("zzc niedostępny — skrypty instalatora zostaną uruchomione przez zsi w systemie live");
+        return false;
+    }
+    $bin = util.pjoin($x->rootfs(), "usr/bin");
+    if (!Os.isDir($bin)) { return false; }
+    $tmp = util.pjoin($x->p["work_dir"], "zenit-bin");
+    $x->r->mkdir($tmp);
+    foreach (Os.list($bin) as $n) {
+        if (!starts_with($n, "zenit-")) { continue; }
+        $p = util.pjoin($bin, $n);
+        if (!Os.isFile($p)) { continue; }
+        $ls = Os.readLines($p);
+        if (count($ls) === 0) { continue; }
+        if (!(starts_with($ls[0], "#!/usr/bin/zsi") || starts_with($ls[0], "#!/usr/bin/env zsi"))) { continue; }
+        $src = util.pjoin($tmp, $n . ".zsharp");
+        $out = util.pjoin($tmp, $n);
+        $x->r->cpa($p, $src);
+        if ($x->r->run(["zzc", $src, "-o", $out], ["ok" => $how === "auto"]) === 0) {
+            $x->r->run(["install", "-m", "0755", $out, $p]);
+            util.info($n . ": skompilowany natywnie (zzc)");
+        } else {
+            util.warn($n . ": kompilacja zzc nie powiodła się — zostaje skrypt zsi");
+        }
+    }
+    $x->r->rmrf($tmp);
     return true;
 }
 
