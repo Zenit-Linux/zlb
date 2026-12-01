@@ -223,6 +223,18 @@ func apply($x) {
         # skrót instalatora startuje Calamares bezpośrednio w bieżącej sesji + kopia na pulpit nowych kont
         $x->r->chrootSh($root, "f=/usr/share/applications/zenit-install.desktop; if [ -f $f ]; then sed -i 's|^Exec=.*|Exec=/usr/bin/zenit-installer|' $f; install -D -m 0755 $f /etc/skel/Desktop/zenit-install.desktop; fi");
     }
+    if ($mode === "fullscreen") {
+        # jedyną widoczną sesją SDDM ma być instalator: stockowa sesja „Openbox” (pakiet openbox) była wybrana domyślnie, więc
+        # ręczne logowanie dawało pusty szary ekran bez instalatora. Inne sesje są ukrywane (Hidden=true), nie usuwane.
+        $x->r->chrootSh($root, "for f in /usr/share/xsessions/*.desktop /usr/share/wayland-sessions/*.desktop; do [ -f \"$f\" ] || continue; case \"$f\" in */zenit-installer.desktop) continue;; esac; grep -q '^Hidden=' \"$f\" || printf '\\nHidden=true\\n' >> \"$f\"; done; true");
+    }
+    # sudo bez hasła dla użytkownika live: instalator robi `sudo -n calamares` (bez tego: „sudo: a password is required”).
+    # Plik z repozytorium Installer miał na sztywno użytkownika "liveuser", a konto live może nazywać się inaczej ([live] user).
+    # Usuwany po instalacji (shellprocess@cleanup). Składnię sprawdza visudo; błędny plik jest kasowany, by nie zepsuć sudo.
+    $x->r->mkdir(util.pjoin($root, "etc/sudoers.d"));
+    $x->r->write(util.pjoin($root, "etc/sudoers.d/zenit-live"),
+        "# Tylko w obrazie live – usuwane po instalacji (shellprocess@cleanup)\n" . $user . " ALL=(ALL) NOPASSWD: ALL\n", 288);
+    $x->r->chrootSh($root, "if command -v visudo >/dev/null 2>&1; then visudo -cf /etc/sudoers.d/zenit-live >/dev/null || rm -f /etc/sudoers.d/zenit-live; fi");
     # PAM niektórych dystrybucji dopuszcza bezhasłowy autologin tylko członkom tych grup (autologin / nopasswdlogin)
     $x->r->chrootSh($root, "for g in autologin nopasswdlogin; do { getent group $g >/dev/null || groupadd -r $g || true; usermod -aG $g " . util.shq($user) . " || true; }; done");
     $x->r->chrootSh($root, "chmod 0755 /usr/bin/zenit-* 2>/dev/null || true; chmod 0440 /etc/sudoers.d/* 2>/dev/null || true");
