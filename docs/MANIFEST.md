@@ -32,6 +32,11 @@ Gdy `sign` i w zmiennej `secret_env` jest sekret, obok obrazu powstaje `<obraz>.
 instalator zamiast środowiska graficznego) \| `live-desktop` (tryb live ze środowiskiem `desktop.id` + skrót instalatora).
 `source` (`git` \| `path`), `repo`, `ref`, `path`, `dist` (katalog z nakładką rootfs, `dist`), `compile` (`auto` \| `yes` \| `no`: kompilacja
 modułu `zenitdesktopjob` oraz skryptów `/usr/bin/zenit-*` (`#!/usr/bin/zsi`) zzc-em do natywnych binarek — sesja autologin nie zależy wtedy od zsi/LLVM w systemie live), `packages`, `fullscreen_packages`, `live_dm` (sddm).
+`logo_url` (adres PNG logo marki; zwykły adres „blob” z GitHuba jest zamieniany na surowy; pusty = bez pobierania) i `logo` (lokalny plik PNG,
+ma pierwszeństwo): zlb pobiera logo przy budowie i instaluje je w `etc/calamares/branding/zenit/zenit-logo.png` i `zenit-icon.png`,
+`usr/share/zenit/logo-dark.png` oraz `usr/share/icons/hicolor/256x256/apps/zenit.png` (Calamares kończy się błędem, gdy `branding.desc`
+wskazuje nieistniejący obraz). Gdy logo nie da się pobrać, budowa się nie przerywa — używany jest tymczasowy znak zastępczy
+(tylko dla plików, których nie dostarczył `dist` instalatora).
 
 **`[desktop]`** — `id`: środowisko trybu live (id z `desktops.json` instalatora, np. `plasma`). Dozwolone **tylko** z `installer.mode = live-desktop`
 (wtedy wymagane); przy `fullscreen`/`none` musi być puste — środowisko wybiera użytkownik w instalatorze. Pakiety środowiska
