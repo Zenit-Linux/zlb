@@ -43,6 +43,7 @@ func defaults() {
         "installer" => [
             "mode" => "none", "source" => "git", "repo" => "https://github.com/Zenit-Linux/Installer.git", "ref" => "main",
             "path" => "", "dist" => "dist", "compile" => "auto",
+            "logo_url" => "https://github.com/Zenit-Linux/website/blob/main/images/logo.png", "logo" => "",
             "packages" => ["calamares", "python3-PyYAML", "sudo", "NetworkManager", "NetworkManager-applet"],
             "fullscreen_packages" => ["openbox", "sddm", "zenity", "dejavu-fonts", "xsetroot", "xset", "xorg-x11-server", "xf86-input-libinput"],
             "live_dm" => "sddm"
