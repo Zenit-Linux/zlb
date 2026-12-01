@@ -3,6 +3,7 @@ import Std.Path;
 import Std.Json;
 import Workspace.util;
 import Workspace.config;
+import Workspace.branding;
 
 ##
  * installer — instalator Zenit Linux (Calamares + moduły Z#) w obrazie. Źródło: repozytorium Installer (installer.repo)
@@ -241,6 +242,7 @@ func apply($x) {
 
     # moduł Calamaresa napisany w Z#: prekompilacja zzc-em (niezależność od zsi w systemie live)
     compileJob($x);
+    branding.install($x, $root);
     compileScripts($x);
     enableDm($x);
     return true;
