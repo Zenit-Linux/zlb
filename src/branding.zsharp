@@ -1,0 +1,91 @@
+import Std.Os;
+import Workspace.util;
+
+##
+ * branding — logo marki w obrazie z instalatorem (Calamares).
+ *
+ * Calamares kończy się błędem FATAL, gdy branding.desc wskazuje nieistniejący obraz, a repozytorium Installer nie zawiera
+ * żadnych plików graficznych. Logo jest więc pobierane przy budowie obrazu:
+ *   installer.logo      lokalny plik PNG (opcjonalnie; ma pierwszeństwo)
+ *   installer.logo_url  adres PNG; zwykły adres „blob” z GitHuba (https://github.com/<org>/<repo>/blob/<gałąź>/<ścieżka>)
+ *                       jest zamieniany na surowy (raw.githubusercontent.com); pusty = bez pobierania
+ * i instalowane wszędzie, gdzie jest potrzebne (patrz targets()). Gdy logo nie da się pobrać (np. jeszcze nie istnieje pod tym
+ * adresem), budowa NIE przerywa się: używany jest tymczasowy znak zastępczy (złoty pierścień) — ale tylko dla plików, których
+ * nie dostarczył katalog dist instalatora.
+##
+
+# gdzie logo musi trafić (ścieżki względem rootfs)
+func targets() {
+    return [
+        "etc/calamares/branding/zenit/zenit-logo.png",       # productLogo, productWelcome, ZSlide.qml
+        "etc/calamares/branding/zenit/zenit-icon.png",       # productIcon
+        "usr/share/zenit/logo-dark.png",                     # obraz w oknie wyboru (yad)
+        "usr/share/icons/hicolor/256x256/apps/zenit.png"     # ikona skrótu instalatora
+    ];
+}
+
+# adres „blob” z GitHuba → adres surowego pliku (blob zwraca stronę HTML, nie PNG)
+func rawUrl($u) {
+    $gh = "https://github.com/";
+    if (starts_with($u, $gh) && index_of($u, "/blob/") > 0) {
+        $u = "https://raw.githubusercontent.com/" . substr($u, strlen($gh));
+        $u = replace($u, "/blob/", "/");
+    }
+    return $u;
+}
+
+# true, gdy plik zaczyna się sygnaturą PNG (89 50 4E 47 0D 0A 1A 0A) — odrzuca strony HTML i komunikaty błędów
+func isPng($x, $f) {
+    $cmd = "[ \"$(head -c8 \"$1\" | od -An -tx1 | tr -d ' \\n')\" = 89504e470d0a1a0a ]";
+    return $x->r->run(["sh", "-c", $cmd, "sh", $f], ["ok" => true]) === 0;
+}
+
+# tymczasowy znak zastępczy: złoty pierścień 256x256 (PNG, base64)
+func fallbackB64() {
+    return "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";
+}
+
+func install($x, $root) {
+    $tmpd = util.pjoin($x->p["work_dir"], "branding");
+    $x->r->mkdir($tmpd);
+    $src = util.pjoin($tmpd, "logo.png");
+    $got = false;
+
+    $local = strval($x->cfg("installer.logo"));
+    if ($local !== "") {
+        $lp = util.absPath($local, $x->c["_root"]);
+        if (Os.isFile($lp) && isPng($x, $lp)) {
+            $x->r->cpa($lp, $src);
+            $got = true;
+            util.info("logo: plik lokalny " . $lp);
+        } else {
+            util.warn("logo: installer.logo nie wskazuje pliku PNG: " . $lp);
+        }
+    }
+
+    $url = rawUrl(strval($x->cfg("installer.logo_url")));
+    if (!$got && $url !== "") {
+        util.info("logo: pobieram " . $url);
+        $rc = $x->r->run(["curl", "-fsSL", "--retry", "2", "--connect-timeout", "15", "--max-time", "90", "-o", $src, $url], ["ok" => true]);
+        if ($rc === 0 && isPng($x, $src)) {
+            $got = true;
+        } else {
+            util.warn("logo: nie udało się pobrać PNG z " . $url . " (kod " . $rc . ")");
+        }
+    }
+
+    $fallback = false;
+    if (!$got) {
+        util.warn("logo: używam tymczasowego znaku zastępczego (Calamares wymaga istniejących obrazów); podaj installer.logo_url albo installer.logo");
+        $x->r->run(["sh", "-c", "printf %s \"$1\" | base64 -d > \"$2\"", "sh", fallbackB64(), $src]);
+        $fallback = true;
+    }
+
+    foreach (targets() as $rel) {
+        $dst = util.pjoin($root, $rel);
+        if ($fallback && Os.isFile($dst)) { continue; }     # znak zastępczy nie nadpisuje logo dostarczonego przez dist
+        $x->r->run(["install", "-D", "-m", "0644", $src, $dst]);
+    }
+    $x->r->rmrf($tmpd);
+    return $got;
+}
