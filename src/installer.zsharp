@@ -240,25 +240,9 @@ func apply($x) {
     $x->r->chrootSh($root, "for g in autologin nopasswdlogin; do { getent group $g >/dev/null || groupadd -r $g || true; usermod -aG $g " . util.shq($user) . " || true; }; done");
     $x->r->chrootSh($root, "chmod 0755 /usr/bin/zenit-* 2>/dev/null || true; chmod 0440 /etc/sudoers.d/* 2>/dev/null || true");
 
-    # moduł Calamaresa napisany w Z#: prekompilacja zzc-em (niezależność od zsi w systemie live)
-    compileJob($x);
     branding.install($x, $root);
     compileScripts($x);
     enableDm($x);
-    return true;
-}
-
-func compileJob($x) {
-    $how = strval($x->cfg("installer.compile"));
-    if ($how === "no") { return false; }
-    $zzc = Os.which("zzc");
-    if ($zzc === null) {
-        if ($how === "yes") { util.die("installer.compile = yes, ale na hoście nie ma zzc"); }
-        util.info("zzc niedostępny — moduł zenitdesktopjob zostanie uruchomiony przez zsi w systemie live");
-        return false;
-    }
-    $dir = util.pjoin($x->rootfs(), "etc/calamares/modules/zenitdesktopjob");
-    $x->r->run(["zzc", util.pjoin($dir, "main.zsharp"), "-o", util.pjoin($dir, "zenitdesktopjob.bin")], ["ok" => $how === "auto"]);
     return true;
 }
 
