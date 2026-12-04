@@ -16,12 +16,12 @@ import Workspace.branding;
  *   live-desktop  tryb live ze środowiskiem graficznym (desktop.id) + skrót „Zainstaluj Zenit Linux"
  *
  * Katalog środowisk (desktops.json z modułu zenitdesktopjob) jest jedynym źródłem prawdy o pakietach środowisk:
- * zlb wybiera z niego pakiety dla desktop.id i generuje desktops.js (ekran wyboru w instalatorze) z flagą
- * "unavailable" zależną od bazy (tumbleweed | slowroll | leap).
+ * zlb wybiera z niego pakiety dla desktop.id i generuje konfigurację ekranu wyboru w instalatorze (wbudowany moduł
+ * Calamares „packagechooser”, instancja zenitdesktop) z samymi środowiskami dostępnymi w bazie (tumbleweed | slowroll | leap).
 ##
 
 func catalogRel() { return "etc/calamares/modules/zenitdesktopjob/desktops.json"; }
-func jsRel() { return "etc/calamares/modules/zenitdesktop/desktops.js"; }
+func chooserRel() { return "etc/calamares/modules/packagechooser_zenitdesktop.conf"; }
 
 # katalog źródłowy instalatora (checkout albo installer.path); null, gdy tryb none
 func fetch($x) {
@@ -151,19 +151,22 @@ func setConfKeys($text, $map) {
     return $res;
 }
 
-# desktops.js dla ekranu wyboru: te same pola co w katalogu + unavailable/reason zależnie od bazy
-func desktopsJs($cat, $base) {
-    $list = [];
+# konfiguracja packagechooser (ekran wyboru środowisk): bez placeholderów i bez środowisk niedostępnych w bazie.
+# Własnych modułów QML Calamares nie ładuje (interfejsy: qtplugin | python | process), stąd standardowy packagechooser.
+# JSON jest poprawnym YAML-em, więc Calamares czyta go bez zmian. Zrzuty: branding/zenit/previews/<id>.png.
+func desktopsChooser($cat, $base) {
+    $items = [];
     foreach (util.asList($cat["desktops"] ?? []) as $d) {
-        $ph = ($d["placeholder"] ?? false) === true;
-        $off = !availableOn($d, $base);
-        $list[] = [
-            "id" => $d["id"], "name" => $d["name"] ?? $d["id"], "desc" => $d["desc"] ?? "", "type" => strval($d["type"] ?? ""),
-            "placeholder" => $ph, "unavailable" => $off,
-            "reason" => $off ? "Niedostępne w bazie " . $base : "", "preview" => "previews/" . $d["id"] . ".png"
-        ];
+        if (($d["placeholder"] ?? false) === true) { continue; }
+        if (!availableOn($d, $base)) { continue; }
+        $desc = strval($d["desc"] ?? "");
+        $ty = strval($d["type"] ?? "");
+        if ($ty !== "") { $desc = ($desc === "" ? "" : $desc . " ") . "[" . $ty . "]"; }
+        $items[] = ["id" => $d["id"], "name" => $d["name"] ?? $d["id"], "description" => $desc, "screenshot" => "previews/" . $d["id"] . ".png"];
     }
-    return ".pragma library\n// WYGENEROWANE przez zlb (installer.zsharp) dla bazy " . $base . " — nie edytuj ręcznie\nvar desktops = " . Json.encodePretty($list, 2) . ";\n";
+    $first = count($items) > 0 ? $items[0]["id"] : "";
+    $conf = ["mode" => "requiredmultiple", "method" => "legacy", "labels" => ["step" => "Środowisko graficzne"], "default" => $first, "items" => $items];
+    return "---\n# WYGENEROWANE przez zlb (installer.zsharp) dla bazy " . $base . " — nie edytuj ręcznie\n" . Json.encodePretty($conf, 2) . "\n";
 }
 
 # plik sesji (.desktop) środowiska z katalogu
@@ -206,7 +209,7 @@ func apply($x) {
     ]), 420);
 
     # ekran wyboru środowisk zgodny z bazą
-    if ($cat !== null) { $x->r->write(util.pjoin($root, jsRel()), desktopsJs($cat, $base), 420); }
+    if ($cat !== null) { $x->r->write(util.pjoin($root, chooserRel()), desktopsChooser($cat, $base), 420); }
 
     # autologin DM
     # Nazwy z prefiksem "zz-": drop-iny SDDM są stosowane alfabetycznie, a pakiety (np. kde_settings.conf, branding) potrafią
@@ -224,6 +227,9 @@ func apply($x) {
         # skrót instalatora startuje Calamares bezpośrednio w bieżącej sesji + kopia na pulpit nowych kont
         $x->r->chrootSh($root, "f=/usr/share/applications/zenit-install.desktop; if [ -f $f ]; then sed -i 's|^Exec=.*|Exec=/usr/bin/zenit-installer|' $f; install -D -m 0755 $f /etc/skel/Desktop/zenit-install.desktop; fi");
     }
+    # /etc/sddm.conf ma NAJWYŻSZY priorytet (wygrywa z drop-inami z sddm.conf.d) — sekcja [Autologin] z pakietu unieważniłaby
+    # autologin. Usuwamy ją stamtąd (zenit-live-switch robi to samo przy przełączaniu sesji).
+    $x->r->chrootSh($root, "if [ -f /etc/sddm.conf ]; then sed -i '/^[[]Autologin[]]/,/^[[]/{/^[[]Autologin[]]/d;/^[[]/!d}' /etc/sddm.conf; fi");
     if ($mode === "fullscreen") {
         # jedyną widoczną sesją SDDM ma być instalator: stockowa sesja „Openbox” (pakiet openbox) była wybrana domyślnie, więc
         # ręczne logowanie dawało pusty szary ekran bez instalatora. Inne sesje są ukrywane (Hidden=true), nie usuwane.
