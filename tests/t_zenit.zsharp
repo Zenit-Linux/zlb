@@ -84,12 +84,17 @@ $fails += eq("desktop patterns", $dp["patterns"], ["kde_plasma"]);
 $fails += eq("desktop wayland-only", installer.desktopPackages($cat, "wayfire", "slowroll")["install"], ["wayfire", "xorg-x11-server-Xwayland"]);
 $fails += eq("session", installer.sessionOf($cat, "plasma"), "plasma.desktop");
 $fails += eq("available leap", [installer.availableOn($cat["desktops"][0], "leap"), installer.availableOn($cat["desktops"][1], "leap"), installer.availableOn($cat["desktops"][1], "slowroll")], [true, false, true]);
-$js = installer.desktopsJs($cat, "leap");
-$fails += eq("js header", starts_with($js, ".pragma library"), true);
-$back = Json.decode(substr($js, index_of($js, "var desktops = ") + 15, strlen($js) - index_of($js, "var desktops = ") - 17));
-$fails += eq("js count", count($back), 3);
-$fails += eq("js unavailable wayfire/leap", [$back[0]["unavailable"], $back[1]["unavailable"], $back[1]["reason"], $back[2]["placeholder"]], [false, true, "Niedostępne w bazie leap", true]);
-$fails += eq("js preview", $back[0]["preview"], "previews/plasma.png");
+$ch = installer.desktopsChooser($cat, "leap");
+$fails += eq("chooser header", starts_with($ch, "---\n# WYGENEROWANE"), true);
+$i = index_of($ch, "{");
+$back = Json.decode(substr($ch, $i, strlen($ch) - $i));
+$fails += eq("chooser mode", [$back["mode"], $back["method"], $back["default"]], ["requiredmultiple", "legacy", "plasma"]);
+$fails += eq("chooser leap: bez wayfire (baza) i blue (placeholder)", count($back["items"]), 1);
+$fails += eq("chooser item", [$back["items"][0]["id"], $back["items"][0]["description"], $back["items"][0]["screenshot"]], ["plasma", "d [X11 + Wayland]", "previews/plasma.png"]);
+$ch2 = installer.desktopsChooser($cat, "tumbleweed");
+$i2 = index_of($ch2, "{");
+$back2 = Json.decode(substr($ch2, $i2, strlen($ch2) - $i2));
+$fails += eq("chooser tumbleweed", [count($back2["items"]), $back2["items"][1]["id"]], [2, "wayfire"]);
 
 # ── distro.conf ──
 $conf = "# c\nBASE=\"tumbleweed\"\nLIVE_USER=\"liveuser\"\nINIT=\"systemd\"\n";
