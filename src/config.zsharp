@@ -95,7 +95,7 @@ func validate($c): array {
     if (!in_array(util.get($c, "installer.mode"), ["none", "fullscreen", "live-desktop"])) { $e[] = "installer.mode: none | fullscreen | live-desktop"; }
     if (!in_array(util.get($c, "installer.source"), ["git", "path"])) { $e[] = "installer.source: git | path"; }
     if (util.get($c, "installer.mode") !== "none" && util.get($c, "installer.source") === "path" && strval(util.get($c, "installer.path", "")) === "") { $e[] = "installer.path: wymagane dla installer.source = path"; }
-    if (!in_array(util.get($c, "installer.compile"), ["auto", "yes", "no"])) { $e[] = "installer.compile: auto | yes | no (kompilacja modułu Z# zzc-em)"; }
+    if (!in_array(util.get($c, "installer.compile"), ["auto", "yes", "no"])) { $e[] = "installer.compile: auto | yes | no (kompilacja skryptów Z# /usr/bin/zenit-* zzc-em)"; }
     if (util.get($c, "installer.mode") === "live-desktop" && strval(util.get($c, "desktop.id", "")) === "") { $e[] = "desktop.id: wymagane dla installer.mode = live-desktop"; }
     if (util.get($c, "installer.mode") !== "live-desktop" && strval(util.get($c, "desktop.id", "")) !== "") { $e[] = "desktop.id: środowisko graficzne w obrazie jest dostępne tylko dla installer.mode = live-desktop (przy fullscreen/none wybiera je użytkownik w instalatorze)"; }
     if (strval(util.get($c, "desktop.id", "")) !== "" && !preg_ok(util.get($c, "desktop.id"))) { $e[] = "desktop.id: dozwolone [a-z0-9._-]"; }
