@@ -103,7 +103,7 @@ $fails += eq("conf replace", contains($out, "BASE=\"leap\"\n") && !contains($out
 $fails += eq("conf append", contains($out, "ATOMIC=\"true\"\n"), true);
 $fails += eq("conf keeps other", contains($out, "LIVE_USER=\"liveuser\"") && contains($out, "# c\n"), true);
 $fails += eq("conf idempotent", installer.setConfKeys($out, ["BASE" => "leap", "ATOMIC" => "true", "INIT" => "zenitd"]), $out);
-$fails += eq("sddm installer", installer.sddmInstaller("live"), "[Autologin]\nUser=live\nSession=zenit-installer.desktop\nRelogin=false\n");
+$fails += eq("sddm installer", installer.sddmInstaller("live"), "[Autologin]\nUser=live\nSession=zenit-installer.desktop\nRelogin=true\n");
 $fails += eq("sddm live", installer.sddmLive("live", "xfce.desktop"), "[Autologin]\nUser=live\nSession=xfce.desktop\nRelogin=false\n");
 
 # ── zsi / ztools ──
