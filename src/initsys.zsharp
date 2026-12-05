@@ -104,6 +104,17 @@ func enableUnits($x) {
     }
 }
 
+# jednostki „best effort” (init.enable_optional): brak jednostki / odmowa zenitctl to ostrzeżenie, a nie przerwanie budowy
+# (np. NetworkManager: gdyby zenitd nie włączył go offline, uruchomi go w locie zenit-network --ensure)
+func enableOptionalUnits($x) {
+    $prefix = $x->cfg("init.prefix");
+    foreach (util.asList($x->cfg("init.enable_optional")) as $u) {
+        if (!$x->r->ok(["chroot", $x->rootfs(), $prefix . "/bin/zenitctl", "enable", unitName($u)])) {
+            util.warn("zenitctl enable " . unitName($u) . " nie powiodło się — pomijam (init.enable_optional)");
+        }
+    }
+}
+
 func removeSystemd($x) {
     if (!$x->cfg("init.remove_systemd")) { return []; }
     return packages.forceRemove($x, util.asList($x->cfg("init.systemd_packages")));
@@ -117,6 +128,7 @@ func setup($x) {
         installZenitd($x);
         setDefaultTarget($x);
         enableUnits($x);
+        enableOptionalUnits($x);
     } elseif ($s === "custom") {
         if ($x->manager() !== "zpm" && $x->cfg("init.custom.block_systemd")) { removeSystemd($x); }
         foreach (util.asList($x->cfg("init.custom.post")) as $cmd) { $x->r->chrootSh($x->rootfs(), $cmd); }
