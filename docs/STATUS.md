@@ -1,7 +1,7 @@
 # Status — co jest sprawdzone, a co nie
 
 ## Sprawdzone automatycznie
-* `scripts/test.zsharp` — 127 asercji w interpreterze stage0: parser listy pakietów (warunki, include, błędy z linią), konfiguracja i walidacja (także pól
+* `scripts/test.sh` — 127 asercji w interpreterze stage0: parser listy pakietów (warunki, include, błędy z linią), konfiguracja i walidacja (także pól
   trafiających do powłoki: hostname, strefa, nazwy użytkowników), `--set`, wybór init/menedżera (`zenitd`/`systemd`/`custom`, `auto`/`zpm`/`zypper`),
   szablony nakładek, grub.cfg, argumenty xorriso/QEMU, parsery `verify`, diff manifestów, wykrywanie wycieku systemd, runner (kod wyjścia, log, env),
   blokada budowy (żywy/martwy PID), prawdziwe kopiowanie nakładek, scaffold.
@@ -18,3 +18,5 @@ Pierwsze prawdziwe zbudowanie na Tumbleweed może wymagać korekt (nazwy pakiet�
 ## Uwagi o Z# stage0
 Brak `unset`, `array_merge`, `use` w domknięciach; `push()`/`sort()`/`filter()` nie modyfikują w miejscu; `match` to słowo kluczowe; `"\x1b"` nie jest escape'em
 (użyj `chr(27)`). Dwa błędy budowy stage0 (`runtime`/`zs-runtime` w `stage0/Cargo.toml`, brak `ExprKind::Spread`) naprawiono w dołączonym `Z-Sharp-main.zip`.
+
+* Autologin SDDM (openSUSE): zlb zapisuje też `/etc/sysconfig/displaymanager` (`DISPLAYMANAGER_AUTOLOGIN`), bo łatka openSUSE w SDDM ignoruje `User=` z `sddm.conf.d` (`installer.sysconfigDisplayManager`, testy w `tests/t_zenit.zsharp`).
