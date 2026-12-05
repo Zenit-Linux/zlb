@@ -103,6 +103,11 @@ $fails += eq("conf replace", contains($out, "BASE=\"leap\"\n") && !contains($out
 $fails += eq("conf append", contains($out, "ATOMIC=\"true\"\n"), true);
 $fails += eq("conf keeps other", contains($out, "LIVE_USER=\"liveuser\"") && contains($out, "# c\n"), true);
 $fails += eq("conf idempotent", installer.setConfKeys($out, ["BASE" => "leap", "ATOMIC" => "true", "INIT" => "zenitd"]), $out);
+$sysTxt = installer.sysconfigDisplayManager("# x\nFOO=\"1\"\nDISPLAYMANAGER=\"xdm\"\nDISPLAYMANAGER_AUTOLOGIN=\"liveuser\"\n", "sddm", "live");
+$fails += eq("sysconfig autologin set", contains($sysTxt, "DISPLAYMANAGER_AUTOLOGIN=\"live\"\n") && !contains($sysTxt, "liveuser"), true);
+$fails += eq("sysconfig dm set", contains($sysTxt, "DISPLAYMANAGER=\"sddm\"\n") && !contains($sysTxt, "xdm"), true);
+$fails += eq("sysconfig keeps others", contains($sysTxt, "FOO=\"1\"\n") && contains($sysTxt, "# x\n"), true);
+$fails += eq("sysconfig from empty", installer.sysconfigDisplayManager("", "sddm", "live"), "# Zenit Linux — zarządzane przez zlb (SDDM w openSUSE czyta tu DISPLAYMANAGER_AUTOLOGIN)\nDISPLAYMANAGER=\"sddm\"\nDISPLAYMANAGER_AUTOLOGIN=\"live\"\n");
 $fails += eq("sddm installer", installer.sddmInstaller("live"), "[Autologin]\nUser=live\nSession=zenit-installer.desktop\nRelogin=true\n");
 $fails += eq("sddm live", installer.sddmLive("live", "xfce.desktop"), "[Autologin]\nUser=live\nSession=xfce.desktop\nRelogin=false\n");
 
