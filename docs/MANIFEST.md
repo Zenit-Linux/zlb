@@ -71,7 +71,7 @@ Pakiet z konkretnego repo: `ffmpeg@packman` w `zlb.list`. Klucze GPG: pliki w `k
 listy pakietów; domyślnie = `system`), `profile` (profil zpm; domyślnie wg `system`).
 Dla `zenitd`: `source` (git|path), `repo`, `ref`, `path`, `build` (true: `build_cmd` na hoście), `binary` (gotowa binarka, gdy `build = false`),
 `installer` (scripts/install.sh), `prefix` (/usr), `compat` (aplety systemctl/journalctl/…), `default_target`, `enable` (jednostki włączane offline
-przez `zenitctl enable`), `remove_systemd`, `systemd_packages` (używane tylko bez zpm).
+przez `zenitctl enable`; błąd przerywa budowę), `enable_optional` (jak `enable`, ale błąd to tylko ostrzeżenie), `remove_systemd`, `systemd_packages` (używane tylko bez zpm).
 Dla `custom` (dowolny init, np. OpenRC/runit/s6):
 ```toml
 [init]
