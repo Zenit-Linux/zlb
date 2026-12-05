@@ -179,8 +179,10 @@ func sddmLive($user, $session): string {
     return "[Autologin]\nUser=" . $user . "\nSession=" . $session . "\nRelogin=false\n";
 }
 
+# Relogin=true: koniec sesji (np. awaria) = ponowny autologin do instalatora, a nie ekran logowania z hasłem.
+# Normalne zamknięcie instalatora obsługuje sama sesja (zenit-installer-exit: konsola, odliczanie, wyłączenie).
 func sddmInstaller($user): string {
-    return "[Autologin]\nUser=" . $user . "\nSession=zenit-installer.desktop\nRelogin=false\n";
+    return "[Autologin]\nUser=" . $user . "\nSession=zenit-installer.desktop\nRelogin=true\n";
 }
 
 # ── etap "installer" (chroot; po overlay) ──
