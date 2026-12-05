@@ -151,6 +151,13 @@ func setConfKeys($text, $map) {
     return $res;
 }
 
+# /etc/sysconfig/displaymanager: openSUSE łata SDDM tak, że [Autologin] User z sddm.conf.d jest ignorowany, a użytkownika
+# autologinu SDDM bierze z DISPLAYMANAGER_AUTOLOGIN (pusty = brak autologinu → ekran logowania). Format jak w distro.conf.
+func sysconfigDisplayManager($text, $dm, $user): string {
+    $t = $text === "" ? "# Zenit Linux — zarządzane przez zlb (SDDM w openSUSE czyta tu DISPLAYMANAGER_AUTOLOGIN)\n" : $text;
+    return setConfKeys($t, ["DISPLAYMANAGER" => $dm, "DISPLAYMANAGER_AUTOLOGIN" => $user]);
+}
+
 # konfiguracja packagechooser (ekran wyboru środowisk): bez placeholderów i bez środowisk niedostępnych w bazie.
 # Własnych modułów QML Calamares nie ładuje (interfejsy: qtplugin | python | process), stąd standardowy packagechooser.
 # JSON jest poprawnym YAML-em, więc Calamares czyta go bez zmian. Zrzuty: branding/zenit/previews/<id>.png.
@@ -229,6 +236,12 @@ func apply($x) {
         # skrót instalatora startuje Calamares bezpośrednio w bieżącej sesji + kopia na pulpit nowych kont
         $x->r->chrootSh($root, "f=/usr/share/applications/zenit-install.desktop; if [ -f $f ]; then sed -i 's|^Exec=.*|Exec=/usr/bin/zenit-installer|' $f; install -D -m 0755 $f /etc/skel/Desktop/zenit-install.desktop; fi");
     }
+    # openSUSE: bez DISPLAYMANAGER_AUTOLOGIN SDDM nie zrobi autologinu, nawet przy poprawnym [Autologin] w sddm.conf.d
+    $sysDm = strval($x->cfg("installer.live_dm"));
+    if ($sysDm === "") { $sysDm = "sddm"; }
+    $sysPath = util.pjoin($root, "etc/sysconfig/displaymanager");
+    $x->r->mkdir(util.pjoin($root, "etc/sysconfig"));
+    $x->r->write($sysPath, sysconfigDisplayManager(Os.isFile($sysPath) ? Os.readFile($sysPath) : "", $sysDm, $user), 420);
     # /etc/sddm.conf ma NAJWYŻSZY priorytet (wygrywa z drop-inami z sddm.conf.d) — sekcja [Autologin] z pakietu unieważniłaby
     # autologin. Usuwamy ją stamtąd (zenit-live-switch robi to samo przy przełączaniu sesji).
     $x->r->chrootSh($root, "if [ -f /etc/sddm.conf ]; then sed -i '/^[[]Autologin[]]/,/^[[]/{/^[[]Autologin[]]/d;/^[[]/!d}' /etc/sddm.conf; fi");
