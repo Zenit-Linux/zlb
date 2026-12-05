@@ -32,7 +32,7 @@ func defaults() {
             "custom" => [ "init_path" => "", "packages" => [], "post" => [], "block_systemd" => true ], "source" => "git", "repo" => "https://github.com/Zenit-Linux/zenitd.git",
             "ref" => "main", "path" => "", "binary" => "", "build" => true, "build_cmd" => "z# build --release",
             "installer" => "scripts/install.sh", "prefix" => "/usr", "compat" => true,
-            "default_target" => "multi-user", "enable" => ["getty@tty1"], "remove_systemd" => true,
+            "default_target" => "multi-user", "enable" => ["getty@tty1"], "enable_optional" => [], "remove_systemd" => true,
             "systemd_packages" => ["systemd", "systemd-sysvcompat"]
         ],
         "users" => [ "root_password_hash" => "", "lock_root" => false, "account" => [] ],
@@ -45,7 +45,7 @@ func defaults() {
             "path" => "", "dist" => "dist", "compile" => "auto",
             "logo_url" => "https://github.com/Zenit-Linux/website/blob/main/images/logo.png", "logo" => "",
             "packages" => ["calamares", "python3-PyYAML", "sudo", "NetworkManager", "NetworkManager-applet"],
-            "fullscreen_packages" => ["openbox", "sddm", "zenity", "dejavu-fonts", "xsetroot", "xset", "xauth", "xorg-x11-server", "xf86-input-libinput"],
+            "fullscreen_packages" => ["openbox", "sddm", "zenity", "dejavu-fonts", "xsetroot", "xset", "xauth", "xterm", "xorg-x11-server", "xf86-input-libinput"],
             "live_dm" => "sddm"
         ],
         "desktop" => [ "id" => "" ],
