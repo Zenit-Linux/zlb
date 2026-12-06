@@ -105,6 +105,17 @@ func lint($x) {
         if (count($ls) > 0) { $first = $ls[0]; }
         if (!starts_with($first, "#!")) { $issues[] = $h["path"] . ": brak shebanga w pierwszej linii (hook jest uruchamiany bezpośrednio, z kopii z chmod 0755)"; }
     }
+    # after.packages to katalog SKRYPTÓW (skanowany bez rekurencji): podkatalogi z plikami (np. usr/share/wallpapers/*.png)
+    # są pomijane i nigdy nie trafiają do obrazu — pliki systemowe należą do includes.chroot/
+    $ap = $x->p["after_packages"];
+    if (Os.isDir($ap)) {
+        foreach (Os.list($ap) as $n) {
+            $full = util.pjoin($ap, $n);
+            if (!skip($n) && Os.isDir($full)) {
+                $issues[] = $full . ": podkatalog w after.packages jest ignorowany (to katalog skryptów, nie nakładka plików) — pliki systemowe umieść w includes.chroot/";
+            }
+        }
+    }
     return $issues;
 }
 
