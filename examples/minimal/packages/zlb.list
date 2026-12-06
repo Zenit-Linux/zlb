@@ -17,7 +17,7 @@ iproute2 iputils dhcpcd openssh-server ca-certificates ca-certificates-mozilla
 
 # bootloader i narzędzia obrazu (potrzebne w systemie docelowym)
 grub2
-[arch=x86_64] grub2-i386-pc grub2-x86_64-efi shim
+[arch=x86_64] grub2-i386-pc grub2-x86_64-efi shim efibootmgr
 
 # init systemd
 systemd systemd-sysvcompat
