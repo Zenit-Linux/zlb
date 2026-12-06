@@ -4,6 +4,7 @@
 # komentarz            (także na końcu linii, po spacji)
 bash coreutils         # kilka pakietów w linii
 @pattern:base          # wzorzec zypper (zypper install -t pattern base)
+?sof-firmware ?hwinfo      # pakiety OPCJONALNE: instalowane pojedynczo po głównej transakcji; brak pakietu/konflikt = ostrzeżenie, nie błąd budowy
 -systemd               # blokada (zypper addlock) — solver nie zainstaluje
 !systemd               # po instalacji: rpm -e --nodeps (gdy trafił jako zależność) + blokada
 ffmpeg@packman         # z konkretnego repozytorium (alias z [repos])
