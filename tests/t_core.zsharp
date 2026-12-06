@@ -69,7 +69,7 @@ $fails += throws("cfg aarch64 bios", fn() => config.load($tmp . "/bad3.toml"), "
 
 # ── pkglist ──
 Os.mkdir($tmp . "/packages");
-Os.writeFile($tmp . "/packages/zlb.list", "# base\nbash coreutils # inline\n@pattern:base\n-systemd\n!udev-extra\n[arch=x86_64] ucode-intel\n[arch=aarch64] raspberrypi-firmware\n[arch!=aarch64,tag=gui] xorg\n[profile=live] live-only\nfoo@packman\n%include extra.list\nbash\n");
+Os.writeFile($tmp . "/packages/zlb.list", "# base\nbash coreutils # inline\n@pattern:base\n-systemd\n!udev-extra\n[arch=x86_64] ucode-intel\n[arch=aarch64] raspberrypi-firmware\n[arch!=aarch64,tag=gui] xorg\n[profile=live] live-only\nfoo@packman\n?opt-a ?opt-b\n[arch=aarch64] ?opt-arm\n%include extra.list\nbash\n");
 Os.writeFile($tmp . "/packages/extra.list", "[init=zenitd] zenit-extra\nextra-pkg\n");
 $r = pkglist.parse($tmp . "/packages/zlb.list", ["arch" => "x86_64", "profile" => "live", "init" => "zenitd", "tags" => ["gui"]]);
 $fails += eq("pk install", $r["install"], ["bash", "coreutils", "ucode-intel", "xorg", "live-only", "zenit-extra", "extra-pkg"]);
@@ -77,6 +77,7 @@ $fails += eq("pk patterns", $r["patterns"], ["base"]);
 $fails += eq("pk lock", $r["lock"], ["systemd"]);
 $fails += eq("pk remove", $r["remove"], ["udev-extra"]);
 $fails += eq("pk from", $r["from"]["packman"], ["foo"]);
+$fails += eq("pk optional", $r["optional"], ["opt-a", "opt-b"]);
 $fails += eq("pk files", count($r["files"]), 2);
 $r2 = pkglist.parse($tmp . "/packages/zlb.list", ["arch" => "aarch64", "profile" => "server", "init" => "systemd", "tags" => []]);
 $fails += eq("pk aarch64", $r2["install"], ["bash", "coreutils", "raspberrypi-firmware", "extra-pkg"]);
