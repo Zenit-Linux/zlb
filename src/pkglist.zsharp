@@ -11,6 +11,8 @@ import Workspace.util;
  *   @pattern:nazwa                   wzorzec zypper (pattern)
  *   -nazwa                           blokada (zypper al): nigdy nie instaluj (dopuszczalne wildcards)
  *   !nazwa                           po instalacji usuń z rpm --nodeps (gdy trafił jako zależność)
+ *   ?nazwa                           pakiet OPCJONALNY: instalowany osobno, po głównej transakcji; brak pakietu w repozytorium albo
+ *                                    konflikt zależności to ostrzeżenie, a nie błąd budowy (np. firmware/sterowniki zależne od bazy)
  *   [arch=x86_64] nazwa              warunek; kilka po przecinku = AND; [arch!=aarch64] = negacja
  *   [profile=live,tag=desktop] a b c wiele pakietów w jednej linii
  *   %include inna.list               dołączenie (ścieżka względem bieżącego pliku, maks. głębokość 8)
@@ -42,7 +44,7 @@ func condOk($cond, $ctx, $where) {
     return true;
 }
 
-func emptyResult() { return ["install" => [], "patterns" => [], "lock" => [], "remove" => [], "from" => [], "files" => []]; }
+func emptyResult() { return ["install" => [], "patterns" => [], "lock" => [], "remove" => [], "optional" => [], "from" => [], "files" => []]; }
 
 func parseInto($file, $ctx, $res, $depth) {
     if ($depth > 8) { util.die($file . ": zbyt głębokie %include (pętla?)"); }
@@ -75,6 +77,7 @@ func parseInto($file, $ctx, $res, $depth) {
             elseif (starts_with($tok, "@")) { util.die($where . ": nieznany typ '" . $tok . "' (użyj @pattern:nazwa)"); }
             elseif (starts_with($tok, "-")) { $res["lock"][] = substr($tok, 1); }
             elseif (starts_with($tok, "!")) { $res["remove"][] = substr($tok, 1); }
+            elseif (starts_with($tok, "?")) { $res["optional"][] = substr($tok, 1); }
             elseif (contains($tok, "@")) {
                 $p = split($tok, "@");
                 if (count($p) !== 2 || $p[0] === "" || $p[1] === "") { util.die($where . ": błędne 'pakiet@repo': " . $tok); }
@@ -96,6 +99,7 @@ func parse($file, $ctx) {
     $r["patterns"] = util.uniq($r["patterns"]);
     $r["lock"] = util.uniq($r["lock"]);
     $r["remove"] = util.uniq($r["remove"]);
+    $r["optional"] = util.uniq($r["optional"]);
     $bad = [];
     foreach ($r["install"] as $p) { if (in_array($p, $r["lock"])) { $bad[] = $p; } }
     if (count($bad) > 0) { util.die("pakiety jednocześnie instalowane i blokowane: " . join($bad, ", ")); }
