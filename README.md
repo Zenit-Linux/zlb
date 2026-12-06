@@ -14,7 +14,7 @@ zenitd instalowany jest skryptem [`scripts/install.sh --zenit`](https://github.c
 ```
 zlb.toml               główny manifest (docs/MANIFEST.md)
 packages/zlb.list      lista pakietów (docs/PACKAGES.md); %include innych list
-after.packages/        skrypty w chroot zaraz po instalacji pakietów
+after.packages/        skrypty w chroot zaraz po instalacji pakietów (tylko skrypty — pliki systemowe → includes.chroot/)
 hooks/                 skrypty: NN-x.sh (chroot) oraz hooks/<etap>/ (pre-bootstrap, post-bootstrap, chroot, pre-image, post-image)
 includes.chroot/       nakładka plików na rootfs (*.zlbtpl = szablony {{distro.name}})
 includes.iso/          nakładka plików na korzeń ISO
