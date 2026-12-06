@@ -37,6 +37,19 @@ func zypperInstall($x, $extra, $names) {
     $x->r->run($a);
 }
 
+# pakiet opcjonalny (?nazwa w zlb.list): osobna transakcja; porażka (brak pakietu, konflikt) to ostrzeżenie, nie błąd budowy
+func zypperTry($x, $name) {
+    $a = [...repos.zypperBase($x), "install", "--auto-agree-with-licenses"];
+    $a[] = $x->cfg("packages.recommends") ? "--recommends" : "--no-recommends";
+    if ($x->cfg("packages.vendor_change")) { $a[] = "--allow-vendor-change"; }
+    $a[] = $name;
+    $rc = $x->r->run($a, ["ok" => true]);
+    if ($rc !== 0 && $rc !== 100 && $rc !== 101 && $rc !== 102 && $rc !== 103 && $rc !== 106) {
+        util.warn("pakiet opcjonalny '" . $name . "' pominięty (zypper: kod " . strval($rc) . ")");
+    }
+    return $rc;
+}
+
 func configureZypp($x) {
     $root = $x->rootfs();
     $x->r->mkdir(util.pjoin($root, "etc/zypp"));
@@ -55,6 +68,7 @@ func install($x) {
     foreach ($p["patterns"] as $pat) { zypperInstall($x, ["-t", "pattern"], [$pat]); }
     if (count($p["install"]) > 0) { zypperInstall($x, [], $p["install"]); }
     foreach ($p["from"] as $repo => $names) { zypperInstall($x, ["--from", $repo], $names); }
+    foreach (($p["optional"] ?? []) as $name) { zypperTry($x, $name); }
 }
 
 # usuwa zainstalowane pakiety bez sprawdzania zależności (np. systemd) — tylko te, które faktycznie są w rootfs
