@@ -87,8 +87,8 @@ post = ["rc-update add devfs sysinit"]   # polecenia w chroot po instalacji
 `[zpm]`: `binary` (ścieżka do zpm; domyślnie z PATH), `install_in_image` (true: zpm + `/etc/zpm/zpm.conf` trafiają do obrazu).
 
 ## [users], [live]
-`users.root_password_hash` (hash crypt, np. `openssl passwd -6`), `users.lock_root`, `[[users.account]]` (`name`, `uid`, `shell`, `groups`, `sudo`, `password_hash`, `ssh_keys`).
-`live`: `enabled`, `user`, `password_hash` (puste = bez hasła), `groups`, `autologin` (drop-in getty zenitd), `overlay` (`tmpfs` → overlayfs w RAM; inna wartość → surowe `rd.live.overlay=`), `kernel_params`.
+`users.root_password_hash` (hash crypt, np. `openssl passwd -6`), `users.lock_root`, `users.root_shell` (np. `/usr/bin/fish`; puste = bez zmian; gdy powłoki nie ma w obrazie — ostrzeżenie i /bin/bash), `[[users.account]]` (`name`, `uid`, `shell`, `groups`, `sudo`, `password_hash`, `ssh_keys`).
+`live`: `enabled`, `user`, `password_hash` (puste = bez hasła), `groups`, `shell` (powłoka konta live, domyślnie `/bin/bash`; np. `/usr/bin/fish`), `autologin` (drop-in getty zenitd), `overlay` (`tmpfs` → overlayfs w RAM; inna wartość → surowe `rd.live.overlay=`), `kernel_params`.
 
 ## [initrd], [boot]
 `initrd`: `add` (dmsquash-live), `omit` (systemd, systemd-initrd, systemd-networkd, plymouth), `drivers`, `extra_args` (do dracuta).
