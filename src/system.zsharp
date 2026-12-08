@@ -53,13 +53,25 @@ func addAccount($x, $a) {
     }
 }
 
+# powłoka konta: żądana (np. /usr/bin/fish), a gdy jej nie ma w rootfs — /bin/bash. Konto z nieistniejącą powłoką nie pozwala
+# się zalogować, więc brak pakietu to ostrzeżenie i powrót do basha, nie błąd budowy.
+func shellFor($x, $want): string {
+    $want = strval($want);
+    if ($want === "" || $want === "/bin/bash") { return "/bin/bash"; }
+    if ($x->r->dry || Os.isFile(util.pjoin($x->rootfs(), substr($want, 1)))) { return $want; }
+    util.warn("powłoka " . $want . " nie istnieje w obrazie (brak pakietu na liście?) — używam /bin/bash");
+    return "/bin/bash";
+}
+
 func users($x) {
     $hash = $x->cfg("users.root_password_hash");
+    $rootShell = shellFor($x, $x->cfg("users.root_shell"));
+    if ($rootShell !== "/bin/bash") { $x->r->chroot($x->rootfs(), ["usermod", "--shell", $rootShell, "root"]); }
     if ($hash !== "") { $x->r->chroot($x->rootfs(), ["usermod", "--password", $hash, "root"]); }
     if ($x->cfg("users.lock_root")) { $x->r->chroot($x->rootfs(), ["passwd", "--lock", "root"]); }
     foreach (util.asList($x->cfg("users.account")) as $a) { addAccount($x, $a); }
     if ($x->cfg("live.enabled") && $x->cfg("live.user") !== "") {
-        addAccount($x, ["name" => $x->cfg("live.user"), "groups" => $x->cfg("live.groups"), "password_hash" => $x->cfg("live.password_hash"), "sudo" => true]);
+        addAccount($x, ["name" => $x->cfg("live.user"), "groups" => $x->cfg("live.groups"), "password_hash" => $x->cfg("live.password_hash"), "sudo" => true, "shell" => shellFor($x, $x->cfg("live.shell"))]);
         autologin($x);
     }
 }
