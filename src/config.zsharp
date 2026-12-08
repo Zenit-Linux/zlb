@@ -35,7 +35,7 @@ func defaults() {
             "default_target" => "multi-user", "enable" => ["getty@tty1"], "enable_optional" => [], "remove_systemd" => true,
             "systemd_packages" => ["systemd", "systemd-sysvcompat"]
         ],
-        "users" => [ "root_password_hash" => "", "lock_root" => false, "account" => [] ],
+        "users" => [ "root_password_hash" => "", "lock_root" => false, "root_shell" => "", "account" => [] ],
         "atomic" => [
             "enabled" => false, "packages" => ["transactional-update", "snapper", "btrfsprogs"],
             "secret_env" => "ZLB_ATOMIC_SECRET", "sign" => true, "require_secret" => false
@@ -56,7 +56,7 @@ func defaults() {
         ],
         "live" => [
             "enabled" => true, "user" => "live", "password_hash" => "", "groups" => ["wheel", "audio", "video"],
-            "autologin" => true, "overlay" => "tmpfs", "kernel_params" => ["rd.live.image", "quiet"]
+            "autologin" => true, "shell" => "/bin/bash", "overlay" => "tmpfs", "kernel_params" => ["rd.live.image", "quiet"]
         ],
         "initrd" => [
             "tool" => "dracut", "add" => ["dmsquash-live"], "omit" => ["systemd", "systemd-initrd", "systemd-networkd", "plymouth"],
@@ -88,6 +88,10 @@ func validate($c): array {
     if (!charsOk(util.get($c, "distro.keymap", ""), "_")) { $e[] = "distro.keymap: niepuste, dozwolone [A-Za-z0-9._-]"; }
     if (!charsOk(util.get($c, "distro.locale", ""), "_@")) { $e[] = "distro.locale: np. en_US.UTF-8"; }
     if (util.get($c, "live.enabled") === true && !userOk(util.get($c, "live.user", ""))) { $e[] = "live.user: nazwa użytkownika [a-z_][a-z0-9_-]*"; }
+    foreach (["live.shell", "users.root_shell"] as $k) {
+        $sh = strval(util.get($c, $k, ""));
+        if ($sh !== "" && (!starts_with($sh, "/") || !charsOk($sh, "/._-"))) { $e[] = $k . ": bezwzględna ścieżka powłoki, np. /usr/bin/fish (jest '" . $sh . "')"; }
+    }
     if (!preg_ok(util.get($c, "distro.id", ""))) { $e[] = "distro.id: dozwolone [a-z0-9._-], niepuste"; }
     if (strval(util.get($c, "distro.version", "")) === "") { $e[] = "distro.version: wymagane"; }
     if (!in_array(baseName($c), ["tumbleweed", "slowroll", "leap"])) { $e[] = "distro.base: tumbleweed | slowroll | leap (jest '" . strval(util.get($c, "distro.base")) . "')"; }
