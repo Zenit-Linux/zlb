@@ -119,6 +119,13 @@ $fails += eq("release urls", ztools.releaseUrls("Zenit-Linux", "zsi", "0.3.1"), 
     "https://github.com/Zenit-Linux/zsi/releases/download/0.3.1/zsi", "https://github.com/Zenit-Linux/zsi/releases/download/v0.3.1/zsi"]);
 $fails += eq("release urls v-prefix in", ztools.releaseUrls("Zenit-Linux", "zzc", "v1.0.0")[0], "https://github.com/Zenit-Linux/zzc/releases/download/1.0.0/zzc");
 
+# domyślny toolchain Z# w systemie: zsi, zsc, zzc i zst (zzc/zst brakowały — system miał tylko zsi i zsc)
+$zc = mk($tmp, "");
+$fails += eq("zsi.tools domyślnie", util.asList(util.get($zc, "zsi.tools")), ["zsi", "zsc", "zzc", "zst"]);
+$fails += eq("zsi.tools zawiera zzc", in_array("zzc", util.asList(util.get($zc, "zsi.tools"))), true);
+$fails += eq("zsi.tools zawiera zst", in_array("zst", util.asList(util.get($zc, "zsi.tools"))), true);
+$fails += eq("zsi.tools zła nazwa", contains(errs($tmp, "[zsi]\ntools = [\"zsi\", \"z z\"]\n"), "zsi.tools"), true);
+
 # ── podpis atomowy: wektor testowy RFC 4231 (przypadek 2) ──
 $fails += eq("hmac rfc4231", outputs.atomicSignature("Jefe", "what do ya want for nothing?"), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
 
