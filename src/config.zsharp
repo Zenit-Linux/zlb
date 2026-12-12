@@ -50,7 +50,7 @@ func defaults() {
         ],
         "desktop" => [ "id" => "" ],
         "zsi" => [
-            "enabled" => true, "org" => "Zenit-Linux", "tools" => ["zsi", "zsc"], "versions" => [], "binary_dir" => "",
+            "enabled" => true, "org" => "Zenit-Linux", "tools" => ["zsi", "zsc", "zzc", "zst"], "versions" => [], "binary_dir" => "",
             "core" => "git", "core_repo" => "https://github.com/Zenit-Linux/Z-Sharp.git", "core_ref" => "main", "core_path" => "",
             "packages" => []
         ],
