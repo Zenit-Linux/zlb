@@ -92,14 +92,9 @@ func importKeys($x) {
     return $n;
 }
 
-func setup($x) {
-    $root = $x->rootfs();
-    $x->r->mkdir(util.pjoin($root, "etc/zypp/repos.d"));
-    $x->r->mkdir($x->p["cache_dir"]);
-    $x->r->run(["rpm", "--root", $root, "--initdb"]);
-    importKeys($x);
-    $base = zypperBase($x);
-    foreach (all($x->c) as $r) {
+# rejestruje repozytoria z listy w rootfs (idempotentnie: removerepo + addrepo)
+func register($x, $base, $list) {
+    foreach ($list as $r) {
         $x->r->run([...$base, "removerepo", $r["alias"]], ["ok" => true]);   # idempotentne przy wznowieniu
         $args = [...$base, "addrepo", "--refresh", "--name", $r["name"], "--priority", strval($r["priority"])];
         if (!$r["gpgcheck"]) { $args[] = "--no-gpgcheck"; }
@@ -108,6 +103,55 @@ func setup($x) {
         $args[] = $r["alias"];
         $x->r->run($args);
     }
+}
+
+##
+ * Odświeża metadane repozytoriów. download.opensuse.org kieruje na lustra, a lustro w trakcie synchronizacji potrafi
+ * zwrócić 404 na plik z repomd.xml (np. *-appdata.xml.gz) — zypper kończy wtedy `refresh --force` kodem 4 i cała budowa pada.
+ * Dlatego: kilka prób (z czyszczeniem cache zypper między nimi i pauzą — kolejne żądanie często trafia na inne, spójne lustro),
+ * a gdy to nie pomaga — przełączenie repozytoriów domyślnych na lustra z repos.fallback_mirrors i ponowne próby.
+ * Klucze: repos.refresh_retries (4), repos.refresh_delay (10 s), repos.fallback_mirrors (lista głównych adresów luster).
+##
+func tryRefresh($x, $base, $tries, $delay) {
+    for ($i = 1; $i <= $tries; $i++) {
+        $st = $x->r->run([...$base, "refresh", "--force"], ["ok" => true]);
+        if ($st === 0) { return true; }
+        util.warn("zypper refresh nieudany (kod " . $st . "), próba " . $i . "/" . $tries);
+        if ($i < $tries) {
+            $x->r->run([...$base, "clean", "--all"], ["ok" => true]);
+            if ($delay > 0) { $x->r->run(["sleep", strval($delay)], ["ok" => true]); }
+        }
+    }
+    return false;
+}
+
+func refresh($x, $base) {
+    $tries = intval($x->cfg("repos.refresh_retries", 4));
+    if ($tries < 1) { $tries = 1; }
+    $delay = intval($x->cfg("repos.refresh_delay", 10));
+    if (tryRefresh($x, $base, $tries, $delay)) { return; }
+    if (util.get($x->c, "repos.defaults")) {
+        foreach (util.asList($x->cfg("repos.fallback_mirrors", [])) as $m) {
+            $m = rtrimSlash($m);
+            if ($m === "" || $m === rtrimSlash($x->cfg("repos.mirror"))) { continue; }
+            util.warn("przełączam repozytoria domyślne na lustro zapasowe: " . $m);
+            $c2 = $x->c;
+            $c2["repos"]["mirror"] = $m;
+            register($x, $base, defaultRepos($c2));
+            if (tryRefresh($x, $base, 2, $delay)) { return; }
+        }
+    }
+    util.die("nie udało się odświeżyć repozytoriów zypper (mirror niespójny lub niedostępny) — spróbuj ponownie później albo ustaw repos.mirror / repos.fallback_mirrors");
+}
+
+func setup($x) {
+    $root = $x->rootfs();
+    $x->r->mkdir(util.pjoin($root, "etc/zypp/repos.d"));
+    $x->r->mkdir($x->p["cache_dir"]);
+    $x->r->run(["rpm", "--root", $root, "--initdb"]);
+    importKeys($x);
+    $base = zypperBase($x);
+    register($x, $base, all($x->c));
     # dodatkowe pliki .repo (np. generowane przez projekt)
     $d = $x->p["repos"];
     if (Os.isDir($d)) {
@@ -115,5 +159,5 @@ func setup($x) {
             if (ends_with($f, ".repo")) { $x->r->cpa(util.pjoin($d, $f), util.pjoin($root, "etc/zypp/repos.d/" . $f)); }
         }
     }
-    $x->r->run([...$base, "refresh", "--force"]);
+    refresh($x, $base);
 }
