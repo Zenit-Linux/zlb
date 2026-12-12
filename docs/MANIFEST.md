@@ -51,6 +51,7 @@ Etapy: `ztools` (po `init`) i `installer` (po `overlay`). Warunki list pakietów
 
 ## [repos]
 `defaults` (true: Tumbleweed OSS + non-OSS), `mirror` (https://download.opensuse.org), `gpg_auto_import`, `gpgcheck`.
+Odporność na niespójne lustra: `refresh_retries` (4 próby `zypper refresh --force`, z `zypper clean --all` między nimi), `refresh_delay` (10 s pauzy), `fallback_mirrors` (lista głównych adresów luster, na które przełączane są repozytoria domyślne, gdy `mirror` nie daje spójnych metadanych; układ ścieżek jak w download.opensuse.org).
 Własne repozytoria:
 ```toml
 [repos.repo.packman]
