@@ -22,7 +22,7 @@ func manifest($tpl) {
     if ($tpl === "zenit") {
         $m .= "source = \"git\"\nrepo = \"https://github.com/Zenit-Linux/zenitd.git\"\nref = \"main\"\nbuild = true              # host musi mieć z# (z# build --release)\ncompat = true             # systemctl/journalctl/reboot... jako aplety zenitd\ndefault_target = \"multi-user\"\nenable = [\"getty@tty1\"]\nremove_systemd = true\n";
     }
-    $m .= "\n[installer]\nmode = \"none\"             # none | fullscreen | live-desktop (+ [desktop] id)\n\n[atomic]\nenabled = false\n\n[zsi]\nenabled = false           # true: zsi+zsc+rdzeń Z# w systemie\n\n[live]\nenabled = true\nuser = \"live\"\nautologin = true\n\n[boot]\nbios = true\nuefi = true\ntimeout = 5\n";
+    $m .= "\n[installer]\nmode = \"none\"             # none | fullscreen | live-desktop (+ [desktop] id)\n\n[atomic]\nenabled = false\n\n[zsi]\nenabled = false           # true: zsi+zsc+zzc+zst+rdzeń Z# w systemie\n\n[live]\nenabled = true\nuser = \"live\"\nautologin = true\n\n[boot]\nbios = true\nuefi = true\ntimeout = 5\n";
     return $m;
 }
 
