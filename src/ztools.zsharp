@@ -4,9 +4,11 @@ import Std.Toml;
 import Workspace.util;
 
 ##
- * ztools — interpreter Z# w systemie: zsi (+ zsc, którego zsi używa do natywnej kompilacji) w /usr/bin
- * oraz rdzeń Z-Sharp (stdlib + runtime) w /usr/share/z-sharp. Skrypty i programy Z# (m.in. moduły instalatora)
- * działają więc na każdym zainstalowanym systemie Zenit Linux.
+ * ztools — toolchain Z# w systemie: zsi (interpreter), zsc (kompilator LLVM, którego zsi używa do natywnej kompilacji),
+ * zzc (kompilator Z# → C → gcc) i zst (Z# → C / narzędzia transpilatora) w /usr/bin oraz rdzeń Z-Sharp
+ * (stdlib + runtime) w /usr/share/z-sharp. Skrypty i programy Z# (m.in. moduły instalatora) działają więc na każdym
+ * zainstalowanym systemie Zenit Linux, a użytkownik ma w systemie pełny zestaw: zsi, zsc, zzc, zst.
+ * Lista narzędzi: [zsi] tools (domyślnie zsi, zsc, zzc, zst).
  *
  * Skąd: https://github.com/<zsi.org>/<narzędzie>/releases/download/<wersja>/<narzędzie>
  * Wersja: pole [package] version z Z#.toml repozytorium narzędzia (main), chyba że zsi.versions.<narzędzie> ją wymusza.
