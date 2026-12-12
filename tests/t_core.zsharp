@@ -196,6 +196,15 @@ $fails += eq("zypperBase zpm prog", $zb[0], "zpm");
 $fails += eq("zypperBase zpm profile", $zb[1] . " " . $zb[2], "--profile zenitd");
 $fails += eq("zypperBase zypper prog", repos.zypperBase(new Ctx(cfgWith($tmp, ["packages.manager=zypper"]), new Runner(true), []))[0], "zypper");
 
+# ── repos: odświeżanie odporne na niespójne lustra (dry-run: pierwsza próba "przechodzi", bez clean/sleep) ──
+$xr = new Ctx(cfgWith($tmp, []), new Runner(true), []);
+$fails += eq("repos refresh_retries default", util.get($xr->c, "repos.refresh_retries"), 4);
+$fails += eq("repos fallback_mirrors default", count(util.get($xr->c, "repos.fallback_mirrors")), 2);
+repos.setup($xr);
+$rl = $xr->r->history[count($xr->r->history) - 1];
+$fails += eq("repos setup kończy się refresh --force", contains($rl, "'refresh' '--force'"), true);
+$fails += eq("repos setup bez clean przy sukcesie", contains(join($xr->r->history, "\n"), "'clean'"), false);
+
 # ── manifest / verify (czyste) ──
 $man = ["bash 5.2-1 x86_64", "systemd 255-1 x86_64", "libsystemd0 255-1 x86_64", "systemd-sysvcompat 255-1 noarch", "udev 255-1 x86_64"];
 $fails += eq("leaks zenitd", manifest.leaks($man, $cz2), ["systemd", "systemd-sysvcompat"]);
