@@ -42,7 +42,7 @@ wskazuje nieistniejący obraz). Gdy logo nie da się pobrać, budowa się nie pr
 (wtedy wymagane); przy `fullscreen`/`none` musi być puste — środowisko wybiera użytkownik w instalatorze. Pakiety środowiska
 (wzorce `pattern:…`, pakiety wspólne x11/wayland) zlb bierze z katalogu instalatora; środowisko niedostępne w bazie (`bases`) = błąd.
 
-**`[zsi]`** — interpreter Z# w systemie: `enabled` (true), `org` (Zenit-Linux), `tools` (`["zsi","zsc"]` — zsi do natywnej kompilacji używa zsc),
+**`[zsi]`** — toolchain Z# w systemie (zsi, zsc, zzc, zst): `enabled` (true), `org` (Zenit-Linux), `tools` (`["zsi","zsc","zzc","zst"]` — zsi do natywnej kompilacji używa zsc; zzc i zst to kompilator Z# → C i transpilator, dostępne w systemie obok zsi/zsc),
 `versions.<narzędzie>` (wymuszenie; domyślnie `[package] version` z `Z#.toml` repo narzędzia), `binary_dir` (gotowe binarki, np. z CI),
 `core` (`git` \| `path` \| `none`: stdlib+runtime Z-Sharp do `/usr/share/z-sharp`, `ZS_HOME` przez `/etc/profile.d`), `core_repo`, `core_ref`, `core_path`, `packages`.
 Binarki: `https://github.com/<org>/<narzędzie>/releases/download/<wersja>/<narzędzie>` (próbowany też tag z `v`).
