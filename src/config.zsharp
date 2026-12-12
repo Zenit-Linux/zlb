@@ -21,7 +21,10 @@ func defaults() {
             "compression" => "zstd", "compression_level" => 19, "block_size" => "1M",
             "profile" => "live", "tags" => [], "source_date_epoch" => ""
         ],
-        "repos" => [ "defaults" => true, "mirror" => "https://download.opensuse.org", "gpg_auto_import" => true, "gpgcheck" => true ],
+        "repos" => [
+            "defaults" => true, "mirror" => "https://download.opensuse.org", "gpg_auto_import" => true, "gpgcheck" => true,
+            "refresh_retries" => 4, "refresh_delay" => 10, "fallback_mirrors" => ["https://ftp.gwdg.de/pub/opensuse", "https://ftp.fau.de/opensuse"]
+        ],
         "packages" => [
             "manager" => "auto", "list" => "packages/zlb.list", "recommends" => false, "vendor_change" => true,
             "download_in_advance" => true, "lock" => [], "remove_nodeps" => [], "exclude_docs" => true
